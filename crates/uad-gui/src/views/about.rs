@@ -9,8 +9,11 @@ use std::path::PathBuf;
 use uad_core::CACHE_DIR;
 use uad_core::adb;
 use uad_core::uad_lists::LIST_FNAME;
+#[cfg(feature = "self-update")]
 use uad_core::update::SelfUpdateStatus;
-use uad_core::utils::{FORK_GITHUB_REPO, FULL_NAME, NAME, last_modified_date, open_url};
+#[cfg(feature = "self-update")]
+use uad_core::utils::NAME;
+use uad_core::utils::{FORK_GITHUB_REPO, FULL_NAME, last_modified_date, open_url};
 
 #[derive(Default, Debug, Clone)]
 pub struct About {}

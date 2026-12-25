@@ -5,9 +5,10 @@ use retry::{OperationResult, delay::Fixed, retry};
 use serde::{Deserialize, Serialize};
 use serde_json;
 use std::borrow::Cow;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::Path;
+use std::sync::LazyLock;
 
 pub const LIST_FNAME: &str = "uad_lists.json";
 
@@ -18,13 +19,95 @@ pub const LIST_FNAME: &str = "uad_lists.json";
 // not `const`, because it's too big
 pub static DATA: &str = include_str!("../../../resources/assets/uad_lists.json");
 
+#[allow(
+    clippy::large_include_file,
+    reason = "Embedded English upstream list enables instant RU/EN switching offline"
+)]
+pub static DATA_EN: &str = include_str!("../../../translations/en_uad_lists.json");
+
+#[allow(
+    clippy::large_include_file,
+    reason = "Curated safe telemetry/ads/promo package profile for Simple Mode"
+)]
+static LITE_PROFILE_JSON: &str = include_str!("../../../translations/lite_profile.json");
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum LiteCategory {
+    AdsTrackers,
+    PromoBloat,
+    BackgroundAi,
+}
+
+impl LiteCategory {
+    pub const ALL: [Self; 3] = [Self::AdsTrackers, Self::PromoBloat, Self::BackgroundAi];
+}
+
+#[derive(Deserialize)]
+struct LiteProfileRaw {
+    ads_trackers: Vec<String>,
+    ads_prefixes: Vec<String>,
+    promo_bloat: Vec<String>,
+    promo_prefixes: Vec<String>,
+    background_ai: Vec<String>,
+}
+
+struct LiteProfile {
+    ads_trackers: HashSet<String>,
+    ads_prefixes: Vec<String>,
+    promo_bloat: HashSet<String>,
+    promo_prefixes: Vec<String>,
+    background_ai: HashSet<String>,
+}
+
+static LITE_PROFILE: LazyLock<LiteProfile> = LazyLock::new(|| {
+    let raw: LiteProfileRaw =
+        serde_json::from_str(LITE_PROFILE_JSON).expect("embedded lite_profile.json must be valid");
+    LiteProfile {
+        ads_trackers: raw.ads_trackers.into_iter().collect(),
+        ads_prefixes: raw.ads_prefixes,
+        promo_bloat: raw.promo_bloat.into_iter().collect(),
+        promo_prefixes: raw.promo_prefixes,
+        background_ai: raw.background_ai.into_iter().collect(),
+    }
+});
+
+/// Classify a package into a curated Simple Mode category.
+/// Strictly restricts Simple Mode to `Removal::Recommended` packages.
+#[must_use]
+pub fn classify_lite_package(pkg_id: &str, removal: Removal) -> Option<LiteCategory> {
+    if removal != Removal::Recommended {
+        return None;
+    }
+    let profile = &*LITE_PROFILE;
+    if profile.ads_trackers.contains(pkg_id)
+        || profile
+            .ads_prefixes
+            .iter()
+            .any(|prefix| pkg_id.starts_with(prefix))
+    {
+        return Some(LiteCategory::AdsTrackers);
+    }
+    if profile.promo_bloat.contains(pkg_id)
+        || profile
+            .promo_prefixes
+            .iter()
+            .any(|prefix| pkg_id.starts_with(prefix))
+    {
+        return Some(LiteCategory::PromoBloat);
+    }
+    if profile.background_ai.contains(pkg_id) {
+        return Some(LiteCategory::BackgroundAi);
+    }
+    None
+}
+
 #[derive(Deserialize, Debug, Clone, PartialEq, Hash, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Package {
     pub list: UadList,
     pub description: String,
-    dependencies: Vec<String>,
-    needed_by: Vec<String>,
+    pub dependencies: Vec<String>,
+    pub needed_by: Vec<String>,
     labels: Vec<String>,
     pub removal: Removal,
 }
@@ -54,9 +137,9 @@ impl std::fmt::Display for UadListState {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let date = last_modified_date(CACHE_DIR.join(LIST_FNAME));
         let s = match self {
-            Self::Downloading => "Checking updates...".to_string(),
-            Self::Done => format!("Done (last was {})", format_diff_time_from_now(date)),
-            Self::Failed => "Failed to check update!".to_string(),
+            Self::Downloading => "Проверка обновлений...".to_string(),
+            Self::Done => format!("Готово (обновлено {})", format_diff_time_from_now(date)),
+            Self::Failed => "Не удалось обновить список!".to_string(),
         };
         write!(f, "{s}")
     }
@@ -77,14 +160,14 @@ impl UadList {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            Self::All => "All lists",
-            Self::Aosp => "aosp",
-            Self::Carrier => "carrier",
-            Self::Google => "google",
-            Self::Misc => "misc",
-            Self::Oem => "oem",
-            Self::Pending => "pending",
-            Self::Unlisted => "unlisted",
+            Self::All => "Все списки",
+            Self::Aosp => "AOSP",
+            Self::Carrier => "Оператор",
+            Self::Google => "Google",
+            Self::Misc => "Разное",
+            Self::Oem => "OEM",
+            Self::Pending => "На проверке",
+            Self::Unlisted => "Нет в базе",
         }
     }
 }
@@ -120,10 +203,10 @@ impl std::fmt::Display for PackageState {
             f,
             "{}",
             match self {
-                Self::All => "All states",
-                Self::Enabled => "Enabled",
-                Self::Uninstalled => "Uninstalled",
-                Self::Disabled => "Disabled",
+                Self::All => "Все статусы",
+                Self::Enabled => "Включено",
+                Self::Uninstalled => "Удалено",
+                Self::Disabled => "Отключено",
             }
         )
     }
@@ -181,12 +264,12 @@ impl Removal {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            Self::All => "All removals",
-            Self::Recommended => "Recommended",
-            Self::Advanced => "Advanced",
-            Self::Expert => "Expert",
-            Self::Unsafe => "Unsafe",
-            Self::Unlisted => "Unlisted",
+            Self::All => "Все категории",
+            Self::Recommended => "Рекомендуется",
+            Self::Advanced => "Продвинутый",
+            Self::Expert => "Эксперт",
+            Self::Unsafe => "Опасно",
+            Self::Unlisted => "Нет в базе",
         }
     }
 }
@@ -204,8 +287,18 @@ impl From<Removal> for Cow<'_, str> {
 }
 
 pub type PackageHashMap = HashMap<String, Package>;
+
+/// Load the embedded English upstream package list for instant RU/EN switching.
+#[must_use]
+pub fn load_en_debloat_lists() -> PackageHashMap {
+    serde_json::from_str(DATA_EN).expect("embedded English debloat list must be valid")
+}
+
 pub fn load_debloat_lists(remote: bool) -> Result<PackageHashMap, PackageHashMap> {
     let cached_uad_lists = CACHE_DIR.join(LIST_FNAME);
+    let Some(repo_slug) = crate::utils::FORK_GITHUB_REPO else {
+        return Ok(serde_json::from_str(DATA).expect("embedded debloat list must be valid"));
+    };
     if !remote {
         return Ok(get_local_lists(&cached_uad_lists));
     }
@@ -217,8 +310,7 @@ pub fn load_debloat_lists(remote: bool) -> Result<PackageHashMap, PackageHashMap
     retry(Fixed::from_millis(1000).take(60), || {
         match agent
             .get(format!(
-                "https://raw.githubusercontent.com/Universal-Debloater-Alliance/\
-                 universal-android-debloater-next-generation/main/resources/assets/{LIST_FNAME}"
+                "https://raw.githubusercontent.com/{repo_slug}/main/resources/assets/{LIST_FNAME}"
             ))
             .call()
         {
@@ -320,6 +412,29 @@ mod tests {
         assert_eq!(get_local_lists(&path), embedded);
         fs::write(&path, "invalid JSON").unwrap();
         assert_eq!(get_local_lists(&path), embedded);
+    }
+
+    #[test]
+    fn lite_profile_strictly_requires_recommended_removal() {
+        assert_eq!(
+            classify_lite_package("com.oplus.statistics.rom", Removal::Recommended),
+            Some(LiteCategory::AdsTrackers)
+        );
+        assert_eq!(
+            classify_lite_package("com.oplus.statistics.rom", Removal::Unsafe),
+            None
+        );
+        assert_eq!(
+            classify_lite_package("android.autoinstalls.config.oneplus", Removal::Recommended),
+            Some(LiteCategory::PromoBloat)
+        );
+        assert_eq!(
+            classify_lite_package(
+                "com.android.theme.font.notoserifsource",
+                Removal::Recommended
+            ),
+            None
+        );
     }
 
     #[test]

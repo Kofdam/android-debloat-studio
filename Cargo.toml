@@ -7,10 +7,10 @@ members = [
 resolver = "2"
 
 [workspace.package]
-version = "1.3.1"
-authors = ["Universal-Debloater-Alliance"]
+version = "1.0.0"
+authors = ["Kofdam", "Universal-Debloater-Alliance"]
 license = "GPL-3.0"
-repository = "https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation"
+repository = "https://github.com/Kofdam/android-debloat-studio"
 readme = "README.md"
 keywords = ["debloater", "android", "adb", "privacy", "bloatware"]
 edition = "2024"

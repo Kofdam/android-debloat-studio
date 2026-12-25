@@ -15,10 +15,12 @@ use std::{
 };
 
 /// Canonical shortened name of the application
-pub const NAME: &str = "UAD-ng";
+pub const NAME: &str = "Android Debloat Studio";
 /// Full name of the application
-pub const FULL_NAME: &str = "Universal Android Debloater Next Generation";
+pub const FULL_NAME: &str = "Android Debloat Studio";
 pub const EXPORT_FILE_NAME: &str = "selection_export.txt";
+/// GitHub `owner/repo` of this repository.
+pub const FORK_GITHUB_REPO: Option<&str> = Some("Kofdam/android-debloat-studio");
 
 /// Returns `true` if `c` matches the regex `\w`
 #[inline]
@@ -65,12 +67,27 @@ pub enum Error {
     DialogClosed,
 }
 
+fn is_permanently_deletable_pkg(pkg_name: &str, list: UadList, removal: Removal) -> bool {
+    !matches!(removal, Removal::Unsafe)
+        && (matches!(list, UadList::Oem | UadList::Google | UadList::Carrier)
+            || pkg_name == "com.amazon.appmanager")
+}
+
 #[must_use]
 pub fn fetch_packages(
     uad_lists: &PackageHashMap,
     device_serial: &str,
     user_id: Option<u16>,
 ) -> Vec<CorePackage> {
+    fetch_packages_with_deletable(uad_lists, device_serial, user_id).0
+}
+
+#[must_use]
+pub fn fetch_packages_with_deletable(
+    uad_lists: &PackageHashMap,
+    device_serial: &str,
+    user_id: Option<u16>,
+) -> (Vec<CorePackage>, HashSet<String>) {
     let all_sys_packs = AdbCommand::new()
         .shell(device_serial)
         .pm()
@@ -91,15 +108,57 @@ pub fn fetch_packages(
         .into_iter()
         .collect();
 
+    // Include preload/updatable OEM apps (like OnePlus Brickmode, HeyTap Pictorial, Amazon AppManager)
+    // that Android places in `-3` instead of `-s` when they appear in `uad_lists` or are disabled.
+    let all_third_packs = AdbCommand::new()
+        .shell(device_serial)
+        .pm()
+        .list_packages_third_party(Some(PmListPacksFlag::IncludeUninstalled), user_id)
+        .unwrap_or_default();
+    let enabled_third_packs: HashSet<String> = AdbCommand::new()
+        .shell(device_serial)
+        .pm()
+        .list_packages_third_party(Some(PmListPacksFlag::OnlyEnabled), user_id)
+        .unwrap_or_default()
+        .into_iter()
+        .collect();
+    let disabled_third_packs: HashSet<String> = AdbCommand::new()
+        .shell(device_serial)
+        .pm()
+        .list_packages_third_party(Some(PmListPacksFlag::OnlyDisabled), user_id)
+        .unwrap_or_default()
+        .into_iter()
+        .collect();
+
+    let all_sys_set: HashSet<String> = all_sys_packs.iter().cloned().collect();
+    let all_third_set: HashSet<String> = all_third_packs.iter().cloned().collect();
+
+    let mut seen_packs: HashSet<String> = HashSet::with_capacity(all_sys_packs.len() + 32);
+    let mut all_packs: Vec<String> = Vec::with_capacity(all_sys_packs.len() + 32);
+    for pack in all_sys_packs {
+        if seen_packs.insert(pack.clone()) {
+            all_packs.push(pack);
+        }
+    }
+    for pack in all_third_packs {
+        if (uad_lists.contains_key(&pack) || disabled_third_packs.contains(&pack))
+            && seen_packs.insert(pack.clone())
+        {
+            all_packs.push(pack);
+        }
+    }
+
     let mut description;
     let mut removal;
     let mut state;
     let mut list;
     let mut user_package: Vec<CorePackage> = Vec::new();
+    let mut deletable_ids: HashSet<String> = HashSet::new();
 
-    for pack_name in all_sys_packs {
+    for pack_name in all_packs {
         let p_name = &pack_name;
-        description = String::from("[No description]: CONTRIBUTION WELCOMED");
+        description =
+            String::from("[Не протестировано]: этого пакета ещё нет в базе проверенных служб");
         removal = Removal::Unlisted;
         state = PackageState::Uninstalled;
         list = UadList::Unlisted;
@@ -112,10 +171,17 @@ pub fn fetch_packages(
             list = package.list;
         }
 
-        if enabled_sys_packs.contains(p_name) {
+        if enabled_sys_packs.contains(p_name) || enabled_third_packs.contains(p_name) {
             state = PackageState::Enabled;
-        } else if disabled_sys_packs.contains(p_name) {
+        } else if disabled_sys_packs.contains(p_name) || disabled_third_packs.contains(p_name) {
             state = PackageState::Disabled;
+        }
+
+        if !all_sys_set.contains(p_name)
+            && all_third_set.contains(p_name)
+            && is_permanently_deletable_pkg(p_name, list, removal)
+        {
+            deletable_ids.insert(p_name.clone());
         }
 
         let package = CorePackage {
@@ -128,7 +194,7 @@ pub fn fetch_packages(
         user_package.push(package);
     }
     user_package.sort_by_key(|package| package.name.to_lowercase());
-    user_package
+    (user_package, deletable_ids)
 }
 
 #[must_use]
@@ -182,17 +248,17 @@ pub fn format_diff_time_from_now(date: DateTime<Utc>) -> String {
     let last_update = now - date;
     if last_update.num_days() == 0 {
         if last_update.num_hours() == 0 {
-            last_update.num_minutes().to_string() + " min(s) ago"
+            last_update.num_minutes().to_string() + " мин. назад"
         } else {
-            last_update.num_hours().to_string() + " hour(s) ago"
+            last_update.num_hours().to_string() + " ч. назад"
         }
     } else {
-        last_update.num_days().to_string() + " day(s) ago"
+        last_update.num_days().to_string() + " дн. назад"
     }
 }
 
 /// Export selected package names.
-/// File will be saved in same directory where UAD-ng is located.
+/// File will be saved in same directory where Android Debloat Studio is located.
 pub fn export_selection(package_names: &[String]) -> Result<bool, String> {
     let selected = package_names.join("\n");
 
@@ -236,7 +302,7 @@ pub fn export_packages(user: User, phone_packages: &[Vec<CorePackage>]) -> Resul
     let file = fs::File::create(backup_file).map_err(|err| err.to_string())?;
     let mut wtr = Writer::from_writer(file);
 
-    wtr.write_record(["Package Name", "Description"])
+    wtr.write_record(["Пакет", "Описание"])
         .map_err(|err| err.to_string())?;
 
     let uninstalled_packages: Vec<&CorePackage> = phone_packages[user.index]
@@ -259,10 +325,11 @@ pub fn export_packages(user: User, phone_packages: &[Vec<CorePackage>]) -> Resul
 pub fn truncate_description(desc: &str, max_len: usize) -> String {
     let first_line = desc.split('\n').next().unwrap_or("").trim_end();
 
-    if first_line.len() <= max_len {
+    if first_line.chars().count() <= max_len {
         first_line.to_string()
     } else {
-        format!("{}...", &first_line[..max_len.saturating_sub(3)])
+        let prefix: String = first_line.chars().take(max_len.saturating_sub(3)).collect();
+        format!("{prefix}...")
     }
 }
 
@@ -295,5 +362,12 @@ mod tests {
             generate_backup_name(chrono::Utc.timestamp_millis_opt(0).unwrap()),
             "uninstalled_packages_19700101.csv".to_string()
         );
+    }
+
+    #[test]
+    fn truncate_cyrillic_description_safely() {
+        let text = "Служба телеметрии и аналитики Samsung\nВторая строка";
+        assert_eq!(truncate_description(text, 10), "Служба ...");
+        assert_eq!(truncate_description("Коротко", 20), "Коротко");
     }
 }

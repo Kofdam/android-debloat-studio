@@ -32,7 +32,7 @@ fn main() -> iced::Result {
     UadGui::start()
 }
 
-/// Sets up logging to a new file in `CACHE_DIR"/uadng.log"`
+/// Sets up logging to a new file in `CACHE_DIR"/android-debloat-studio.log"`
 /// Also attaches the terminal on Windows machines
 /// '''
 /// match `setup_logger().expect("Error` setting up logger")
@@ -67,7 +67,7 @@ fn setup_logger() -> Result<(), fern::InitError> {
         .create(true)
         .append(true)
         .truncate(false)
-        .open(CACHE_DIR.join("uadng.log"))?;
+        .open(CACHE_DIR.join("android-debloat-studio.log"))?;
 
     let file_dispatcher = fern::Dispatch::new()
         .format(make_formatter(false))

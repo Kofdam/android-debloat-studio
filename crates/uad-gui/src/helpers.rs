@@ -15,7 +15,7 @@ pub fn button_primary<'a, Message>(
 /// Opens a file picker dialog to select a folder
 pub async fn open_folder() -> Result<std::path::PathBuf, uad_core::utils::Error> {
     rfd::AsyncFileDialog::new()
-        .set_title("Choose a backup location")
+        .set_title("Выберите папку для резервных копий")
         .pick_folder()
         .await
         .ok_or(uad_core::utils::Error::DialogClosed)

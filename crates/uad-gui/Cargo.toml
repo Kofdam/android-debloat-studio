@@ -10,7 +10,7 @@ categories = ["gui"]
 edition.workspace = true
 
 [[bin]]
-name = "uad-ng"
+name = "android-debloat-studio"
 path = "src/main.rs"
 
 [features]

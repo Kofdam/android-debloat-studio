@@ -31,9 +31,9 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           files: |
-            uad-ng-*/*
+            android-debloat-studio-*/*
             uad-cli-*/*
           generate_release_notes: true
           body: |
             > [!NOTE]
-            > 📦 **Package list updates don't require a new app version**—UAD-ng automatically fetches the latest package definitions on launch (requires internet connection).
+            > 📦 **Package list updates don't require a new app version** — Android Debloat Studio automatically fetches the latest package definitions on launch when remote updates are configured.

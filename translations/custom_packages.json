@@ -1,0 +1,947 @@
+{
+  "com.android.appsearch.aiseal.config": {
+    "list": "Aosp",
+    "removal": "Expert",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "AppSearch AI Seal Configuration\n\nConfiguration package for Android AppSearch on-device AI indexing and data isolation.",
+    "description_ru": "Конфигурация AppSearch AI Seal\n\nСлужебная конфигурация локального индексирования поиска Android AppSearch для защищённых ИИ-функций.\n\nПоследствия: Продвинутый уровень: отключайте, только если точно понимаете последствия."
+  },
+  "com.android.contactspicker": {
+    "list": "Aosp",
+    "removal": "Unsafe",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Android Contacts Picker\n\nSystem privacy-preserving Contacts Picker component allowing apps to access only user-selected contacts.",
+    "description_ru": "Системный выбор контактов\n\nСистемный компонент Android Contacts Picker. Позволяет безопасно передавать приложениям только выбранные контакты без полного доступа к адресной книге.\n\nПоследствия: ВНИМАНИЕ: Системный компонент. Отключение может привести к сбоям или bootloop!"
+  },
+  "com.android.eyedropper": {
+    "list": "Aosp",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "System Color Eyedropper\n\nBuilt-in Android pixel color-picking utility used for theming and developer/UI tools.",
+    "description_ru": "Системная пипетка (Eyedropper)\n\nВстроенная системная утилита выбора цвета пикселя с экрана для тем оформления и инструментов интерфейса.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.android.oemextensions": {
+    "list": "Aosp",
+    "removal": "Unsafe",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Android OEM Extensions\n\nCore Android system bridge enabling manufacturer-specific hardware and framework extensions.",
+    "description_ru": "Системные расширения OEM\n\nСистемный модуль Android OEM Extensions. Обеспечивает совместимость системных API с аппаратными и программными расширениями производителя.\n\nПоследствия: ВНИМАНИЕ: Системный компонент. Отключение может привести к сбоям или bootloop!"
+  },
+  "com.android.privatespace": {
+    "list": "Aosp",
+    "removal": "Advanced",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Android Private Space\n\nNative Android Private Space feature creating an isolated, password-locked area for sensitive apps and files.",
+    "description_ru": "Личное пространство (Private Space)\n\nВстроенный компонент Android 15+ «Личное пространство» для создания скрытой изолированной области с отдельным паролем для конфиденциальных приложений.\n\nПоследствия: Отключайте, только если не пользуетесь этой функцией или есть замена."
+  },
+  "com.android.virtualization.terminal": {
+    "list": "Aosp",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Android Linux Terminal\n\nOptional Android Terminal application running a sandboxed Linux VM via the Android Virtualization Framework (AVF).",
+    "description_ru": "Терминал Linux (Android AVF)\n\nОпциональное системное приложение Android Terminal для запуска изолированной виртуальной машины Linux (Debian) на Android 16+.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.android.webapp.service": {
+    "list": "Aosp",
+    "removal": "Advanced",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "WebApp System Service\n\nSystem service supporting progressive web applications (PWAs) and web-app integration.",
+    "description_ru": "Системный сервис веб-приложений\n\nСистемная служба поддержки веб-приложений (PWA) и их интеграции в оболочку Android.\n\nПоследствия: Отключайте, только если не пользуетесь этой функцией или есть замена."
+  },
+  "com.coloros.baseocrscanner": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "ColorOS Base OCR Scanner\n\nOptical character recognition (OCR) engine used by ColorOS/OxygenOS to recognize text on screenshots and images.",
+    "description_ru": "Базовый сканер текста (OCR) ColorOS\n\nДвижок оптического распознавания текста (OCR) в ColorOS/OxygenOS для копирования текста со скриншотов и изображений.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.globaldrag.dragplugin": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Global Drag & Drop Plugin\n\nPlugin enabling cross-app drag-and-drop sharing of text, images, and files across windows.",
+    "description_ru": "Плагин глобального перетаскивания (Drag & Drop)\n\nСлужебный плагин ColorOS/OnePlus для перетаскивания текста, картинок и файлов между разными окнами и «Полкой контента».\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.google.android.mosey": {
+    "list": "Google",
+    "removal": "Advanced",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Quick Share Cross-Platform Extension\n\nSystem extension for Google Quick Share enabling expanded cross-ecosystem wireless file sharing (including AirDrop interoperability).",
+    "description_ru": "Расширение Quick Share (Mosey)\n\nСистемное расширение Google Quick Share, обеспечивающее расширенную кросс-платформенную передачу файлов поблизости.\n\nПоследствия: Отключайте, только если не пользуетесь этой функцией или есть замена."
+  },
+  "com.google.android.verifier": {
+    "list": "Google",
+    "removal": "Advanced",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Android Developer Verifier\n\nGoogle system service that verifies registered developer identities for sideloaded APKs outside Google Play.",
+    "description_ru": "Проверка разработчиков APK (Google Verifier)\n\nСлужба безопасности Google, проверяющая подписи и профиль разработчика при установке APK-файлов из сторонних источников.\n\nПоследствия: Отключайте, только если не пользуетесь этой функцией или есть замена."
+  },
+  "com.oneplus.oshare": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "OnePlus Share (OShare)\n\nProprietary peer-to-peer wireless file transfer service between OnePlus, OPPO, and Realme devices.",
+    "description_ru": "Быстрая передача файлов OnePlus Share\n\nФирменная служба быстрой беспроводной передачи файлов OShare между смартфонами OnePlus, OPPO и Realme.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.oplus.aiassistant": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "ColorOS / OPlus AI Assistant\n\nBuilt-in OEM AI assistant service providing smart suggestions, screen recognition, and voice actions.",
+    "description_ru": "ИИ-ассистент OnePlus / ColorOS\n\nФирменный ИИ-помощник оболочки ColorOS/OxygenOS (подсказки, анализ экрана и интеллектуальные действия).\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.oplus.aiseal": {
+    "list": "Oem",
+    "removal": "Expert",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "OPlus AI Privacy Seal\n\nOn-device security and isolation framework protecting data processed by OPlus AI features.",
+    "description_ru": "Защита данных ИИ (OPlus AI Seal)\n\nСистемный модуль изоляции и защиты персональных данных при локальной работе фирменных ИИ-функций.\n\nПоследствия: Продвинутый уровень: отключайте, только если точно понимаете последствия."
+  },
+  "com.oplus.ambient.livealert": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Live Alerts Capsule\n\nSystem service rendering interactive Live Alerts capsules around the front camera cutout (timers, music, delivery).",
+    "description_ru": "Живые уведомления Live Alerts\n\nСлужба интерактивной капсулы уведомлений Live Alerts в статус-баре (таймеры, плеер, статусы заказов).\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.oplus.appsense": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "OPlus AppSense Analytics\n\nBackground service logging app launches and usage behavior for OEM telemetry and optimization routines.",
+    "description_ru": "Аналитика приложений AppSense\n\nФоновый модуль ColorOS для анализа частоты запусков и поведения приложений (сбор статистики и адаптивная оптимизация).\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.oplus.beaconlink": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "BeaconLink (Bluetooth Voice Call)\n\nAllows short-range Bluetooth Low Energy voice calls and chat without cellular network or Wi-Fi.",
+    "description_ru": "BeaconLink (связь без сотовой сети)\n\nФирменная функция связи по Bluetooth BLE на короткой дистанции без интернета и мобильной сети. Можно отключить, если не пользуетесь.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.oplus.cell.map": {
+    "list": "Oem",
+    "removal": "Expert",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "OPlus Cellular Coverage Map\n\nSystem radio/cell tower mapping helper used for OEM cellular reception optimization.",
+    "description_ru": "Карта базовых станций (Cell Map)\n\nВспомогательный модуль картографирования вышек и качества сотового покрытия для сетевых оптимизаций прошивки.\n\nПоследствия: Продвинутый уровень: отключайте, только если точно понимаете последствия."
+  },
+  "com.oplus.cellularqoe": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Cellular Quality of Experience (QoE)\n\nTelemetry and diagnostic service evaluating mobile network latency and signal quality.",
+    "description_ru": "Оценка качества сотовой сети (Cellular QoE)\n\nСервис фонового мониторинга и телеметрии качества мобильной связи и задержек передачи данных.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.oplus.colorx": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "ColorX Graphics Enhancement\n\nGraphics enhancement service powering game filters, Frame Plus interpolation, and Hyper HDR features.",
+    "description_ru": "Графический движок ColorX (Hyper HDR / Frame Plus)\n\nСлужба графических улучшений в играх и видео (игровые фильтры, генерация кадров и Hyper HDR).\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.oplus.contentportal": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Content Portal (File Dock)\n\nBackground service for ColorOS/OxygenOS File Dock to collect and drag text, images, and files across apps.",
+    "description_ru": "Полка контента (File Dock / Content Portal)\n\nФоновый сервис боковой полки File Dock для быстрого сохранения и перетаскивания текста, фото и документов между приложениями.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.oplus.devicehub": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "OPlus Device Hub\n\nCentral service for discovering and managing linked ecosystem devices (tablets, earbuds, PCs).",
+    "description_ru": "Центр устройств экосистемы (Device Hub)\n\nФирменный центр сопряжения и управления подключёнными устройствами экосистемы OPPO/OnePlus (наушники, планшеты, ПК).\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.oplus.dfs": {
+    "list": "Oem",
+    "removal": "Expert",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Distributed File System Service\n\nCross-device distributed file sharing and storage access daemon in ColorOS/OxygenOS.",
+    "description_ru": "Распределённая файловая система (DFS)\n\nСистемный сервис межустройственного доступа к файлам для функций экосистемы OnePlus/OPPO.\n\nПоследствия: Продвинутый уровень: отключайте, только если точно понимаете последствия."
+  },
+  "com.oplus.framework.network.drs": {
+    "list": "Oem",
+    "removal": "Expert",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Data Routing Service (DRS)\n\nOPlus network framework managing dynamic data routing and app bandwidth prioritization.",
+    "description_ru": "Служба маршрутизации трафика (DRS)\n\nСетевой компонент прошивки, управляющий динамической маршрутизацией и приоритетами передачи данных.\n\nПоследствия: Продвинутый уровень: отключайте, только если точно понимаете последствия."
+  },
+  "com.oplus.gleanerservice": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "OPlus Gleaner Information Service\n\nBackground information-gleaning service that indexes screen context and notifications for OEM AI suggestions.",
+    "description_ru": "Сборщик контекста для ИИ (GleanerService)\n\nФоновая служба считывания и индексации контекстных данных из уведомлений и экрана для ИИ-функций прошивки.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.oplus.keyguard.personality.clocks": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Lockscreen Personality Clocks\n\nExtra stylized clock themes and customization assets for the lockscreen and Always-On Display.",
+    "description_ru": "Персональные стили часов экрана блокировки\n\nНабор дополнительных дизайнерских стилей часов для экрана блокировки и Always-On Display.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.oplus.keyguard.style.widgets": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Lockscreen Style Widgets\n\nCustom widgets and layout styles displayed on the ColorOS/OxygenOS lockscreen.",
+    "description_ru": "Виджеты экрана блокировки\n\nМодуль виджетов и дополнительных элементов оформления экрана блокировки.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.oplus.matrix": {
+    "list": "Oem",
+    "removal": "Expert",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "OPlus Matrix Resource Engine\n\nSystem performance and resource scheduling backend coordinating CPU/GPU and app priority policies.",
+    "description_ru": "Планировщик ресурсов OPlus Matrix\n\nСистемный бэкенд распределения ресурсов CPU/GPU и приоритетов запуска приложений в прошивке.\n\nПоследствия: Продвинутый уровень: отключайте, только если точно понимаете последствия."
+  },
+  "com.oplus.mediaturbo": {
+    "list": "Oem",
+    "removal": "Advanced",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "OPlus MediaTurbo\n\nMedia optimization daemon for audio/video stream acceleration and hardware playback tuning.",
+    "description_ru": "Ускорение медиапотоков MediaTurbo\n\nСистемная служба оптимизации аудио- и видеопотоков, улучшающая плавность воспроизведения и синхронизацию звука.\n\nПоследствия: Отключайте, только если не пользуетесь этой функцией или есть замена."
+  },
+  "com.oplus.motionsense": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "OPlus Motion Sense\n\nHandles optional motion gestures and air/tilt sensor triggers in ColorOS/OxygenOS.",
+    "description_ru": "Жесты движения (Motion Sense)\n\nСлужба распознавания жестов движения, подъёма экрана и дополнительных сенсорных сценариев.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.oplus.nas.acc": {
+    "list": "Oem",
+    "removal": "Expert",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "OPlus Network Acceleration (ACC)\n\nNetwork acceleration submodule of the OPlus NAS connectivity suite.",
+    "description_ru": "Сетевое ускорение OPlus NAS (ACC)\n\nМодуль ускорения сетевых соединений из пакета сетевых сервисов OPlus NAS.\n\nПоследствия: Продвинутый уровень: отключайте, только если точно понимаете последствия."
+  },
+  "com.oplus.nas.data": {
+    "list": "Oem",
+    "removal": "Expert",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "OPlus NAS Data Service\n\nMobile data optimization and background traffic management component of OPlus NAS.",
+    "description_ru": "Служба данных OPlus NAS\n\nКомпонент управления мобильной передачей данных в составе сетевого стека OPlus NAS.\n\nПоследствия: Продвинутый уровень: отключайте, только если точно понимаете последствия."
+  },
+  "com.oplus.nas.dds": {
+    "list": "Oem",
+    "removal": "Expert",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "OPlus NAS Dual-Data Switching (DDS)\n\nManages intelligent dual-SIM data switching and link failover.",
+    "description_ru": "Умное переключение SIM-данных (NAS DDS)\n\nМодуль автоматического переключения передачи данных между двумя SIM-картами при ухудшении сигнала.\n\nПоследствия: Продвинутый уровень: отключайте, только если точно понимаете последствия."
+  },
+  "com.oplus.nas.network": {
+    "list": "Oem",
+    "removal": "Expert",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "OPlus NAS Network Core\n\nCore background network optimization service in the OPlus NAS connectivity framework.",
+    "description_ru": "Ядро сетевых сервисов OPlus NAS\n\nБазовый компонент сетевой подсистемы OPlus NAS для мониторинга и оптимизации каналов связи.\n\nПоследствия: Продвинутый уровень: отключайте, только если точно понимаете последствия."
+  },
+  "com.oplus.nas.recovery": {
+    "list": "Oem",
+    "removal": "Expert",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "OPlus NAS Network Recovery\n\nDetects stalled cellular/Wi-Fi connections and attempts automatic network stack recovery.",
+    "description_ru": "Автовосстановление сети (NAS Recovery)\n\nМодуль обнаружения зависших подключений Wi-Fi/LTE и автоматического восстановления связи.\n\nПоследствия: Продвинутый уровень: отключайте, только если точно понимаете последствия."
+  },
+  "com.oplus.nas.smartcommu": {
+    "list": "Oem",
+    "removal": "Expert",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "OPlus NAS Smart Communication\n\nOptimizes cellular modem behavior and handover transitions in poor signal areas.",
+    "description_ru": "Умная связь (NAS SmartCommu)\n\nСервис оптимизации работы модема и переключения между базовыми станциями в зонах слабого приёма.\n\nПоследствия: Продвинутый уровень: отключайте, только если точно понимаете последствия."
+  },
+  "com.oplus.nas.virtualdata": {
+    "list": "Oem",
+    "removal": "Expert",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "OPlus NAS Virtual Data\n\nHandles dual-channel Wi-Fi + mobile data acceleration and virtual link aggregation.",
+    "description_ru": "Виртуальный канал данных (NAS VirtualData)\n\nМодуль двухканального ускорения (одновременная работа Wi-Fi и мобильных данных).\n\nПоследствия: Продвинутый уровень: отключайте, только если точно понимаете последствия."
+  },
+  "com.oplus.nas.voice": {
+    "list": "Oem",
+    "removal": "Expert",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "OPlus NAS Voice Optimization\n\nHandles voice/VoLTE call link stability enhancements inside OPlus NAS.",
+    "description_ru": "Оптимизация голосовой связи (NAS Voice)\n\nМодуль повышения стабильности голосовых вызовов и VoLTE в сетевом стеке OPlus NAS.\n\nПоследствия: Продвинутый уровень: отключайте, только если точно понимаете последствия."
+  },
+  "com.oplus.nearcomm": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "OPlus NearComm Proximity Service\n\nNear-field proximity discovery service for instant connection prompts with nearby OPlus accessories.",
+    "description_ru": "Поиск устройств поблизости (NearComm)\n\nСлужба быстрого обнаружения находящихся рядом аксессуаров и устройств экосистемы OPPO/OnePlus.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.oplus.networksense": {
+    "list": "Oem",
+    "removal": "Expert",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "OPlus NetworkSense\n\nMonitors network congestion and latency to assist smart Wi-Fi/cellular switching.",
+    "description_ru": "Мониторинг сети NetworkSense\n\nСлужба анализа загруженности и задержек сети для интеллектуального переключения между Wi-Fi и LTE/5G.\n\nПоследствия: Продвинутый уровень: отключайте, только если точно понимаете последствия."
+  },
+  "com.oplus.nfcengineertest": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "NFC Engineer Test\n\nFactory engineering diagnostic utility for testing the NFC hardware module.",
+    "description_ru": "Инженерный тест NFC\n\nЗаводская диагностическая утилита для тестирования модуля NFC. В повседневной работе не требуется.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.oplus.nwestimate": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "OPlus Network Bandwidth Estimator\n\nBackground estimator calculating available network throughput for OEM optimizations and telemetry.",
+    "description_ru": "Оценка пропускной способности сети (NWestimate)\n\nФоновая служба оценки скорости и стабильности текущего интернет-соединения.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.oplus.plugin": {
+    "list": "Oem",
+    "removal": "Expert",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "OPlus Plugin Framework\n\nInternal plugin host used by ColorOS/OxygenOS system modules.",
+    "description_ru": "Хост системных плагинов (OPlus Plugin)\n\nВнутренний контейнер для загрузки и работы системных плагинов оболочки ColorOS/OxygenOS.\n\nПоследствия: Продвинутый уровень: отключайте, только если точно понимаете последствия."
+  },
+  "com.oplus.remotecontrol": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "OPlus Remote Control / Device Link\n\nSupports remote device control features such as PC link (O+ Connect) and smart remote utilities.",
+    "description_ru": "Удалённое управление / связь с ПК\n\nСлужба удалённого управления смартфоном и взаимодействия с компьютером (O+ Connect / ИК-пульт).\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.oplus.sandbox.runtime": {
+    "list": "Oem",
+    "removal": "Unsafe",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "OPlus Sandbox Runtime\n\nCore system sandbox runtime environment used to isolate privileged OEM services.",
+    "description_ru": "Среда песочницы OPlus Sandbox\n\nСистемная среда изолированного запуска внутренних сервисов прошивки. Отключать не рекомендуется.\n\nПоследствия: ВНИМАНИЕ: Системный компонент. Отключение может привести к сбоям или bootloop!"
+  },
+  "com.oplus.securepay": {
+    "list": "Oem",
+    "removal": "Unsafe",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "OPlus SecurePay Protection\n\nSecurity service monitoring banking and payment environments against tampering or overlay attacks.",
+    "description_ru": "Защита платежей SecurePay\n\nВстроенный модуль защиты банковских приложений и электронных платежей от перехвата ввода.\n\nПоследствия: ВНИМАНИЕ: Системный компонент. Отключение может привести к сбоям или bootloop!"
+  },
+  "com.oplus.securityguard": {
+    "list": "Oem",
+    "removal": "Unsafe",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "OPlus SecurityGuard\n\nCore security monitoring daemon coordinating app threat checks and permission guardrails.",
+    "description_ru": "Служба безопасности SecurityGuard\n\nЯдро системной безопасности прошивки ColorOS/OxygenOS, контролирующее угрозы и права приложений.\n\nПоследствия: ВНИМАНИЕ: Системный компонент. Отключение может привести к сбоям или bootloop!"
+  },
+  "com.oplus.sense.netprediction": {
+    "list": "Oem",
+    "removal": "Expert",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "OPlus Sense Network Prediction\n\nPredictive service anticipating Wi-Fi/cellular signal drops to preload or switch connections smoothly.",
+    "description_ru": "Предиктивная оценка сети (NetPrediction)\n\nАналитический модуль прогнозирования обрывов и ухудшения сигнала Wi-Fi/сотовой сети.\n\nПоследствия: Продвинутый уровень: отключайте, только если точно понимаете последствия."
+  },
+  "com.oplus.sense.netscore": {
+    "list": "Oem",
+    "removal": "Expert",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "OPlus Sense Network Scoring\n\nScores Wi-Fi and mobile network quality to assist automatic connection ranking.",
+    "description_ru": "Оценка качества сетей (NetScore)\n\nСлужба рейтинговой оценки качества доступных сетей Wi-Fi и мобильного интернета.\n\nПоследствия: Продвинутый уровень: отключайте, только если точно понимаете последствия."
+  },
+  "com.oplus.systemui.plugins": {
+    "list": "Oem",
+    "removal": "Unsafe",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "ColorOS SystemUI Plugins\n\nSystem plugin module extending status bar, quick settings, and notification UI components.",
+    "description_ru": "Плагины интерфейса SystemUI\n\nСистемные плагины шторки уведомлений, панели быстрых настроек и статус-бара.\n\nПоследствия: ВНИМАНИЕ: Системный компонент. Отключение может привести к сбоям или bootloop!"
+  },
+  "com.oplus.tai.borderpresearch": {
+    "list": "Oem",
+    "removal": "Expert",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Trinity AI Border Pre-Search\n\nPredicts cell boundary and roaming transitions to keep cellular connectivity stable while moving.",
+    "description_ru": "ИИ-поиск сети на границе зон (Border Pre-Search)\n\nКомпонент сетевого ИИ (Trinity AI), заранее подготавливающий переключение между вышками и роумингом.\n\nПоследствия: Продвинутый уровень: отключайте, только если точно понимаете последствия."
+  },
+  "com.oplus.tai.wifiqoe": {
+    "list": "Oem",
+    "removal": "Expert",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Trinity AI Wi-Fi QoE\n\nEvaluates Wi-Fi quality of experience using Trinity AI heuristics for smart network switching.",
+    "description_ru": "ИИ-оценка качества Wi-Fi (Trinity AI)\n\nМодуль анализа стабильности и задержек Wi-Fi на базе алгоритмов Trinity AI.\n\nПоследствия: Продвинутый уровень: отключайте, только если точно понимаете последствия."
+  },
+  "com.oplus.upgradeguide": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "System Upgrade Guide\n\nPost-update welcome wizard showcasing release highlights after a system OTA update.",
+    "description_ru": "Мастер после обновления (UpgradeGuide)\n\nЭкран приветствия и обзора новых функций, появляющийся после установки обновлений прошивки. Безопасен к отключению.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.oplus.virtualcomm2": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "OPlus Virtual Communication\n\nEnables cross-device virtual calling, SMS relay, and multi-screen device collaboration.",
+    "description_ru": "Межустройственная связь (VirtualComm2)\n\nСервис сопряжения устройств экосистемы (приём звонков, SMS и буфера обмена между телефоном, планшетом и ПК).\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.oplus.voice.crs": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "OPlus Voice Call Summary (CRS)\n\nAI voice processing service powering automated call transcription and call recording summaries.",
+    "description_ru": "Голосовой ИИ и сводка звонков (Voice CRS)\n\nСлужба транскрибации речи и автоматического создания текстовых сводок телефонных звонков.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.qualcomm.qti.gpudrivers.canoe.api36": {
+    "list": "Misc",
+    "removal": "Unsafe",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Qualcomm Adreno GPU Driver\n\nCritical updatable Qualcomm Adreno graphics driver package for this SoC. Never disable!",
+    "description_ru": "Графический драйвер Qualcomm Adreno (GPU)\n\nКритический драйвер графического ускорителя Qualcomm Adreno. Отключение приведёт к сбою графического интерфейса!\n\nПоследствия: ВНИМАНИЕ: Системный компонент. Отключение может привести к сбоям или bootloop!"
+  },
+  "vendor.qti.data.ntnsatapp": {
+    "list": "Misc",
+    "removal": "Advanced",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Qualcomm NTN Satellite Data App\n\nQualcomm modem service supporting Non-Terrestrial Network (NTN) satellite messaging and data connectivity.",
+    "description_ru": "Спутниковая связь Qualcomm (NTN Satellite)\n\nМодемный сервис Qualcomm для передачи данных и экстренных сообщений через спутниковую связь (NTN).\n\nПоследствия: Отключайте, только если не пользуетесь этой функцией или есть замена."
+  },
+  "vendor.qti.frameworks.utils": {
+    "list": "Misc",
+    "removal": "Unsafe",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Qualcomm Framework Utilities\n\nLow-level Qualcomm vendor framework support library required by hardware services.",
+    "description_ru": "Системные утилиты Qualcomm Framework\n\nНизкоуровневая служебная библиотека платформы Qualcomm, необходимая для работы аппаратных сервисов.\n\nПоследствия: ВНИМАНИЕ: Системный компонент. Отключение может привести к сбоям или bootloop!"
+  },
+  "android.frameworkres.overlay": {
+    "list": "Aosp",
+    "removal": "Unsafe",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Overlay Overlay\n\nCore system framework resource overlay (dimensions, strings, defaults).",
+    "description_ru": "Оверлей ресурсов Android Framework\n\nСистемный ресурсный оверлей (RRO), задающий параметры оформления или конфигурации целевого модуля прошивки.\n\nПоследствия: ВНИМАНИЕ: Системный компонент. Отключение может привести к сбоям или bootloop!"
+  },
+  "com.android.ncm.overlay.common": {
+    "list": "Aosp",
+    "removal": "Expert",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Common Overlay\n\nResource overlay for USB NCM network tethering mode.",
+    "description_ru": "Оверлей сетевого режима NCM\n\nСистемный ресурсный оверлей (RRO), задающий параметры оформления или конфигурации целевого модуля прошивки.\n\nПоследствия: Продвинутый уровень: отключайте, только если точно понимаете последствия."
+  },
+  "com.android.nfc.common.overlay": {
+    "list": "Aosp",
+    "removal": "Expert",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Overlay Overlay\n\nSystem resource overlay for NFC controller configuration.",
+    "description_ru": "Базовый оверлей NFC\n\nСистемный ресурсный оверлей (RRO), задающий параметры оформления или конфигурации целевого модуля прошивки.\n\nПоследствия: Продвинутый уровень: отключайте, только если точно понимаете последствия."
+  },
+  "com.android.nfc.resources.overlay.common": {
+    "list": "Aosp",
+    "removal": "Expert",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Common Overlay\n\nCommon NFC framework resource overlay.",
+    "description_ru": "Общие ресурсы NFC (Overlay)\n\nСистемный ресурсный оверлей (RRO), задающий параметры оформления или конфигурации целевого модуля прошивки.\n\nПоследствия: Продвинутый уровень: отключайте, только если точно понимаете последствия."
+  },
+  "com.android.nfc.resources.overlay.target": {
+    "list": "Aosp",
+    "removal": "Expert",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Target Overlay\n\nTarget device resource overlay for NFC.",
+    "description_ru": "Целевой оверлей NFC\n\nСистемный ресурсный оверлей (RRO), задающий параметры оформления или конфигурации целевого модуля прошивки.\n\nПоследствия: Продвинутый уровень: отключайте, только если точно понимаете последствия."
+  },
+  "com.android.systemui.oplus.res.overlay": {
+    "list": "Oem",
+    "removal": "Unsafe",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Overlay Overlay\n\nOEM resource overlay customizing SystemUI status bar, icons, and layout.",
+    "description_ru": "Оверлей SystemUI от OnePlus/OPlus\n\nСистемный ресурсный оверлей (RRO), задающий параметры оформления или конфигурации целевого модуля прошивки.\n\nПоследствия: ВНИМАНИЕ: Системный компонент. Отключение может привести к сбоям или bootloop!"
+  },
+  "com.android.uwb.resources.overlay.target": {
+    "list": "Aosp",
+    "removal": "Expert",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Target Overlay\n\nDevice-specific resource overlay for Ultra-Wideband (UWB) radio.",
+    "description_ru": "Ресурсный оверлей UWB (Target)\n\nСистемный ресурсный оверлей (RRO), задающий параметры оформления или конфигурации целевого модуля прошивки.\n\nПоследствия: Продвинутый уровень: отключайте, только если точно понимаете последствия."
+  },
+  "com.android.wifi.resources.overlay.spf": {
+    "list": "Aosp",
+    "removal": "Unsafe",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Spf Overlay\n\nSystem Wi-Fi stack resource overlay for radio parameters.",
+    "description_ru": "Ресурсный оверлей Wi-Fi (SPF)\n\nСистемный ресурсный оверлей (RRO), задающий параметры оформления или конфигурации целевого модуля прошивки.\n\nПоследствия: ВНИМАНИЕ: Системный компонент. Отключение может привести к сбоям или bootloop!"
+  },
+  "com.gms.android.ncm.overlay.common": {
+    "list": "Google",
+    "removal": "Expert",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Common Overlay\n\nGoogle Mobile Services resource overlay for NCM networking.",
+    "description_ru": "GMS оверлей режима NCM\n\nСистемный ресурсный оверлей (RRO), задающий параметры оформления или конфигурации целевого модуля прошивки.\n\nПоследствия: Продвинутый уровень: отключайте, только если точно понимаете последствия."
+  },
+  "com.google.android.overlay.financedcontroller": {
+    "list": "Google",
+    "removal": "Expert",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Financedcontroller Overlay\n\nResource overlay for Google Device Lock / Financed Device Controller.",
+    "description_ru": "Оверлей контроллера рассрочки устройства\n\nСистемный ресурсный оверлей (RRO), задающий параметры оформления или конфигурации целевого модуля прошивки.\n\nПоследствия: Продвинутый уровень: отключайте, только если точно понимаете последствия."
+  },
+  "com.google.android.overlay.gmsconfig.odad": {
+    "list": "Google",
+    "removal": "Expert",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Odad Overlay\n\nGoogle Mobile Services configuration overlay for On-Device App Distribution.",
+    "description_ru": "Оверлей конфигурации GMS ODAD\n\nСистемный ресурсный оверлей (RRO), задающий параметры оформления или конфигурации целевого модуля прошивки.\n\nПоследствия: Продвинутый уровень: отключайте, только если точно понимаете последствия."
+  },
+  "com.google.android.overlay.settings.safetycenter": {
+    "list": "Google",
+    "removal": "Expert",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Safetycenter Overlay\n\nResource overlay integrating Google Safety Center into System Settings.",
+    "description_ru": "Оверлей Центра безопасности\n\nСистемный ресурсный оверлей (RRO), задающий параметры оформления или конфигурации целевого модуля прошивки.\n\nПоследствия: Продвинутый уровень: отключайте, только если точно понимаете последствия."
+  },
+  "com.google.android.uwb.resources.overlay.common": {
+    "list": "Google",
+    "removal": "Expert",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Common Overlay\n\nGoogle common resource overlay for Ultra-Wideband (UWB).",
+    "description_ru": "Общий оверлей Google UWB\n\nСистемный ресурсный оверлей (RRO), задающий параметры оформления или конфигурации целевого модуля прошивки.\n\nПоследствия: Продвинутый уровень: отключайте, только если точно понимаете последствия."
+  },
+  "com.google.android.verifier.overlay": {
+    "list": "Google",
+    "removal": "Expert",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Overlay Overlay\n\nResource overlay for Google sideloaded app developer verifier.",
+    "description_ru": "Оверлей Google Developer Verifier\n\nСистемный ресурсный оверлей (RRO), задающий параметры оформления или конфигурации целевого модуля прошивки.\n\nПоследствия: Продвинутый уровень: отключайте, только если точно понимаете последствия."
+  },
+  "com.google.android.wifi.resources.overlay.spf": {
+    "list": "Google",
+    "removal": "Unsafe",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Spf Overlay\n\nGoogle mainline Wi-Fi stack resource overlay.",
+    "description_ru": "Оверлей Google Wi-Fi (SPF)\n\nСистемный ресурсный оверлей (RRO), задающий параметры оформления или конфигурации целевого модуля прошивки.\n\nПоследствия: ВНИМАНИЕ: Системный компонент. Отключение может привести к сбоям или bootloop!"
+  },
+  "com.google.android.wifi.resources.overlay.target": {
+    "list": "Google",
+    "removal": "Unsafe",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Target Overlay\n\nTarget Wi-Fi mainline resource overlay.",
+    "description_ru": "Оверлей Google Wi-Fi (Target)\n\nСистемный ресурсный оверлей (RRO), задающий параметры оформления или конфигурации целевого модуля прошивки.\n\nПоследствия: ВНИМАНИЕ: Системный компонент. Отключение может привести к сбоям или bootloop!"
+  },
+  "com.oplus.android.overlay.aifunction.cicletosearch": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Cicletosearch Overlay\n\nResource overlay configuring Circle to Search gesture/AI entry points in ColorOS.",
+    "description_ru": "Оверлей «Обвести и найти» (Circle to Search)\n\nСистемный ресурсный оверлей (RRO), задающий параметры оформления или конфигурации целевого модуля прошивки.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.oplus.android.overlay.aifunction.common": {
+    "list": "Oem",
+    "removal": "Expert",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Common Overlay\n\nCommon OEM resource overlay for system AI UI hooks.",
+    "description_ru": "Общий оверлей ИИ-функций ColorOS\n\nСистемный ресурсный оверлей (RRO), задающий параметры оформления или конфигурации целевого модуля прошивки.\n\nПоследствия: Продвинутый уровень: отключайте, только если точно понимаете последствия."
+  },
+  "com.oplus.bootreg.res.overlay": {
+    "list": "Oem",
+    "removal": "Expert",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Overlay Overlay\n\nResource overlay for OEM initial setup / boot registration wizard.",
+    "description_ru": "Оверлей ресурса начальной настройки\n\nСистемный ресурсный оверлей (RRO), задающий параметры оформления или конфигурации целевого модуля прошивки.\n\nПоследствия: Продвинутый уровень: отключайте, только если точно понимаете последствия."
+  },
+  "com.oplus.contacts.config.overlay": {
+    "list": "Oem",
+    "removal": "Expert",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Overlay Overlay\n\nResource overlay defining OEM contact storage and dialer config flags.",
+    "description_ru": "Оверлей конфигурации контактов OPlus\n\nСистемный ресурсный оверлей (RRO), задающий параметры оформления или конфигурации целевого модуля прошивки.\n\nПоследствия: Продвинутый уровень: отключайте, только если точно понимаете последствия."
+  },
+  "com.oplus.dtpb.dw.overlay": {
+    "list": "Oem",
+    "removal": "Expert",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Overlay Overlay\n\nOEM configuration/theme resource overlay.",
+    "description_ru": "Оверлей оформления OPlus DTPB\n\nСистемный ресурсный оверлей (RRO), задающий параметры оформления или конфигурации целевого модуля прошивки.\n\nПоследствия: Продвинутый уровень: отключайте, только если точно понимаете последствия."
+  },
+  "com.oplus.framework.res.overlay": {
+    "list": "Oem",
+    "removal": "Unsafe",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Overlay Overlay\n\nCore OPlus framework resource overlay. Required for OEM system UI and behaviors.",
+    "description_ru": "Базовый оверлей фреймворка ColorOS/OPlus\n\nСистемный ресурсный оверлей (RRO), задающий параметры оформления или конфигурации целевого модуля прошивки.\n\nПоследствия: ВНИМАНИЕ: Системный компонент. Отключение может привести к сбоям или bootloop!"
+  },
+  "com.oplus.overlay.aicore": {
+    "list": "Oem",
+    "removal": "Expert",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Aicore Overlay\n\nConfiguration overlay integrating system AI Core capabilities.",
+    "description_ru": "Оверлей OPlus AICore\n\nСистемный ресурсный оверлей (RRO), задающий параметры оформления или конфигурации целевого модуля прошивки.\n\nПоследствия: Продвинутый уровень: отключайте, только если точно понимаете последствия."
+  },
+  "vendor.qti.bluetooth.xpan.overlay.target": {
+    "list": "Misc",
+    "removal": "Expert",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Target Overlay\n\nQualcomm Expanded Personal Area Network (XPAN) Wi-Fi/Bluetooth audio overlay.",
+    "description_ru": "Оверлей Qualcomm XPAN Bluetooth\n\nСистемный ресурсный оверлей (RRO), задающий параметры оформления или конфигурации целевого модуля прошивки.\n\nПоследствия: Продвинутый уровень: отключайте, только если точно понимаете последствия."
+  },
+  "com.android.systemui.overlay.fingerprint.anim.ccyh.icon": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Fingerprint Animation (Ccyh Icon)\n\nColorOS/OxygenOS lockscreen fingerprint scanner icon visual overlay. Safe to disable if you don't use this animation style.",
+    "description_ru": "Анимация отпечатка пальца (Стиль «Волна / Ccyh»)\n\nРесурсный оверлей оформления иконки сканера отпечатка пальца на экране блокировки ColorOS/OxygenOS.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.android.systemui.overlay.fingerprint.anim.ccyh.press": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Fingerprint Animation (Ccyh Press)\n\nColorOS/OxygenOS lockscreen fingerprint press effect visual overlay. Safe to disable if you don't use this animation style.",
+    "description_ru": "Анимация отпечатка пальца (Стиль «Волна / Ccyh»)\n\nРесурсный оверлей оформления анимации нажатия отпечатка пальца на экране блокировки ColorOS/OxygenOS.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.android.systemui.overlay.fingerprint.anim.fy.icon": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Fingerprint Animation (Fy Icon)\n\nColorOS/OxygenOS lockscreen fingerprint scanner icon visual overlay. Safe to disable if you don't use this animation style.",
+    "description_ru": "Анимация отпечатка пальца (Стиль «Вспышка / Fy»)\n\nРесурсный оверлей оформления иконки сканера отпечатка пальца на экране блокировки ColorOS/OxygenOS.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.android.systemui.overlay.fingerprint.anim.fy.press": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Fingerprint Animation (Fy Press)\n\nColorOS/OxygenOS lockscreen fingerprint press effect visual overlay. Safe to disable if you don't use this animation style.",
+    "description_ru": "Анимация отпечатка пальца (Стиль «Вспышка / Fy»)\n\nРесурсный оверлей оформления анимации нажатия отпечатка пальца на экране блокировки ColorOS/OxygenOS.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.android.systemui.overlay.fingerprint.anim.halo.icon": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Fingerprint Animation (Halo Icon)\n\nColorOS/OxygenOS lockscreen fingerprint scanner icon visual overlay. Safe to disable if you don't use this animation style.",
+    "description_ru": "Анимация отпечатка пальца (Стиль «Ореол (Halo)»)\n\nРесурсный оверлей оформления иконки сканера отпечатка пальца на экране блокировки ColorOS/OxygenOS.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.android.systemui.overlay.fingerprint.anim.halo.press": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Fingerprint Animation (Halo Press)\n\nColorOS/OxygenOS lockscreen fingerprint press effect visual overlay. Safe to disable if you don't use this animation style.",
+    "description_ru": "Анимация отпечатка пальца (Стиль «Ореол (Halo)»)\n\nРесурсный оверлей оформления анимации нажатия отпечатка пальца на экране блокировки ColorOS/OxygenOS.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.android.systemui.overlay.fingerprint.anim.huanying.icon": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Fingerprint Animation (Huanying Icon)\n\nColorOS/OxygenOS lockscreen fingerprint scanner icon visual overlay. Safe to disable if you don't use this animation style.",
+    "description_ru": "Анимация отпечатка пальца (Стиль «Силуэт (Huanying)»)\n\nРесурсный оверлей оформления иконки сканера отпечатка пальца на экране блокировки ColorOS/OxygenOS.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.android.systemui.overlay.fingerprint.anim.huanying.press": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Fingerprint Animation (Huanying Press)\n\nColorOS/OxygenOS lockscreen fingerprint press effect visual overlay. Safe to disable if you don't use this animation style.",
+    "description_ru": "Анимация отпечатка пальца (Стиль «Силуэт (Huanying)»)\n\nРесурсный оверлей оформления анимации нажатия отпечатка пальца на экране блокировки ColorOS/OxygenOS.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.android.systemui.overlay.fingerprint.anim.jijian.icon": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Fingerprint Animation (Jijian Icon)\n\nColorOS/OxygenOS lockscreen fingerprint scanner icon visual overlay. Safe to disable if you don't use this animation style.",
+    "description_ru": "Анимация отпечатка пальца (Стиль «Минимализм (Jijian)»)\n\nРесурсный оверлей оформления иконки сканера отпечатка пальца на экране блокировки ColorOS/OxygenOS.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.android.systemui.overlay.fingerprint.anim.jijian.press": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Fingerprint Animation (Jijian Press)\n\nColorOS/OxygenOS lockscreen fingerprint press effect visual overlay. Safe to disable if you don't use this animation style.",
+    "description_ru": "Анимация отпечатка пальца (Стиль «Минимализм (Jijian)»)\n\nРесурсный оверлей оформления анимации нажатия отпечатка пальца на экране блокировки ColorOS/OxygenOS.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.android.systemui.overlay.fingerprint.anim.jslz.icon": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Fingerprint Animation (Jslz Icon)\n\nColorOS/OxygenOS lockscreen fingerprint scanner icon visual overlay. Safe to disable if you don't use this animation style.",
+    "description_ru": "Анимация отпечатка пальца (Стиль «Частицы (Jslz)»)\n\nРесурсный оверлей оформления иконки сканера отпечатка пальца на экране блокировки ColorOS/OxygenOS.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.android.systemui.overlay.fingerprint.anim.jslz.press": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Fingerprint Animation (Jslz Press)\n\nColorOS/OxygenOS lockscreen fingerprint press effect visual overlay. Safe to disable if you don't use this animation style.",
+    "description_ru": "Анимация отпечатка пальца (Стиль «Частицы (Jslz)»)\n\nРесурсный оверлей оформления анимации нажатия отпечатка пальца на экране блокировки ColorOS/OxygenOS.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.android.systemui.overlay.fingerprint.anim.melodicstream.icon": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Fingerprint Animation (Melodicstream Icon)\n\nColorOS/OxygenOS lockscreen fingerprint scanner icon visual overlay. Safe to disable if you don't use this animation style.",
+    "description_ru": "Анимация отпечатка пальца (Стиль «Мелодичный поток»)\n\nРесурсный оверлей оформления иконки сканера отпечатка пальца на экране блокировки ColorOS/OxygenOS.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.android.systemui.overlay.fingerprint.anim.melodicstream.press": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Fingerprint Animation (Melodicstream Press)\n\nColorOS/OxygenOS lockscreen fingerprint press effect visual overlay. Safe to disable if you don't use this animation style.",
+    "description_ru": "Анимация отпечатка пальца (Стиль «Мелодичный поток»)\n\nРесурсный оверлей оформления анимации нажатия отпечатка пальца на экране блокировки ColorOS/OxygenOS.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.android.systemui.overlay.fingerprint.anim.none.press": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Fingerprint Animation (None Press)\n\nColorOS/OxygenOS lockscreen fingerprint press effect visual overlay. Safe to disable if you don't use this animation style.",
+    "description_ru": "Анимация отпечатка пальца (Без анимации нажатия)\n\nРесурсный оверлей оформления анимации нажатия отпечатка пальца на экране блокировки ColorOS/OxygenOS.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.android.systemui.overlay.fingerprint.anim.qy.icon": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Fingerprint Animation (Qy Icon)\n\nColorOS/OxygenOS lockscreen fingerprint scanner icon visual overlay. Safe to disable if you don't use this animation style.",
+    "description_ru": "Анимация отпечатка пальца (Стиль «Пульсация (Qy)»)\n\nРесурсный оверлей оформления иконки сканера отпечатка пальца на экране блокировки ColorOS/OxygenOS.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.android.systemui.overlay.fingerprint.anim.qy.press": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Fingerprint Animation (Qy Press)\n\nColorOS/OxygenOS lockscreen fingerprint press effect visual overlay. Safe to disable if you don't use this animation style.",
+    "description_ru": "Анимация отпечатка пальца (Стиль «Пульсация (Qy)»)\n\nРесурсный оверлей оформления анимации нажатия отпечатка пальца на экране блокировки ColorOS/OxygenOS.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.android.systemui.overlay.fingerprint.anim.sw.icon": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Fingerprint Animation (Sw Icon)\n\nColorOS/OxygenOS lockscreen fingerprint scanner icon visual overlay. Safe to disable if you don't use this animation style.",
+    "description_ru": "Анимация отпечатка пальца (Стиль «Вихрь (Sw)»)\n\nРесурсный оверлей оформления иконки сканера отпечатка пальца на экране блокировки ColorOS/OxygenOS.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.android.systemui.overlay.fingerprint.anim.sw.press": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Fingerprint Animation (Sw Press)\n\nColorOS/OxygenOS lockscreen fingerprint press effect visual overlay. Safe to disable if you don't use this animation style.",
+    "description_ru": "Анимация отпечатка пальца (Стиль «Вихрь (Sw)»)\n\nРесурсный оверлей оформления анимации нажатия отпечатка пальца на экране блокировки ColorOS/OxygenOS.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.android.systemui.overlay.fingerprint.anim.xklc.icon": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Fingerprint Animation (Xklc Icon)\n\nColorOS/OxygenOS lockscreen fingerprint scanner icon visual overlay. Safe to disable if you don't use this animation style.",
+    "description_ru": "Анимация отпечатка пальца (Стиль «Космос (Xklc)»)\n\nРесурсный оверлей оформления иконки сканера отпечатка пальца на экране блокировки ColorOS/OxygenOS.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.android.systemui.overlay.fingerprint.anim.xklc.press": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Fingerprint Animation (Xklc Press)\n\nColorOS/OxygenOS lockscreen fingerprint press effect visual overlay. Safe to disable if you don't use this animation style.",
+    "description_ru": "Анимация отпечатка пальца (Стиль «Космос (Xklc)»)\n\nРесурсный оверлей оформления анимации нажатия отпечатка пальца на экране блокировки ColorOS/OxygenOS.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.android.systemui.overlay.fingerprint.anim.xw.icon": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Fingerprint Animation (Xw Icon)\n\nColorOS/OxygenOS lockscreen fingerprint scanner icon visual overlay. Safe to disable if you don't use this animation style.",
+    "description_ru": "Анимация отпечатка пальца (Стиль «Свечение (Xw)»)\n\nРесурсный оверлей оформления иконки сканера отпечатка пальца на экране блокировки ColorOS/OxygenOS.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  },
+  "com.android.systemui.overlay.fingerprint.anim.xw.press": {
+    "list": "Oem",
+    "removal": "Recommended",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "description_en": "Fingerprint Animation (Xw Press)\n\nColorOS/OxygenOS lockscreen fingerprint press effect visual overlay. Safe to disable if you don't use this animation style.",
+    "description_ru": "Анимация отпечатка пальца (Стиль «Свечение (Xw)»)\n\nРесурсный оверлей оформления анимации нажатия отпечатка пальца на экране блокировки ColorOS/OxygenOS.\n\nПоследствия: Безопасно к отключению, не влияет на основные функции телефона."
+  }
+}

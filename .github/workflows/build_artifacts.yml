@@ -54,29 +54,29 @@ jobs:
         run: cargo build --release --locked -p uad-gui --no-default-features --features wgpu,${{ matrix.update_feature }},img
       - name: Renaming binaries [Windows]
         if: startsWith(matrix.os, 'windows')
-        run: mv target/release/uad-ng.exe uad-ng-${{ matrix.build_target }}.exe
+        run: mv target/release/android-debloat-studio.exe android-debloat-studio-${{ matrix.build_target }}.exe
       - name: Renaming binaries [Others]
         if: ${{ !startsWith(matrix.os, 'windows') }}
-        run: mv target/release/uad-ng uad-ng${{ matrix.update_name }}-${{ matrix.build_target }}
+        run: mv target/release/android-debloat-studio android-debloat-studio${{ matrix.update_name }}-${{ matrix.build_target }}
       - name: Tarball Linux/MacOS binary
         if: ${{ !startsWith(matrix.os, 'windows') }}
-        run: tar -czf uad-ng${{ matrix.update_name }}-${{ matrix.build_target }}{.tar.gz,}
+        run: tar -czf android-debloat-studio${{ matrix.update_name }}-${{ matrix.build_target }}{.tar.gz,}
       - name: Install coreutils for macOS
         if: startsWith(matrix.os, 'macos')
         run: brew install coreutils
       - name: Create checksums for binaries and archives [Windows]
         if: startsWith(matrix.os, 'windows')
-        run: sha256sum uad-ng-${{ matrix.build_target }}.exe | tee uad-ng-${{ matrix.build_target }}.exe-checksum.txt
+        run: sha256sum android-debloat-studio-${{ matrix.build_target }}.exe | tee android-debloat-studio-${{ matrix.build_target }}.exe-checksum.txt
       - name: Create checksums for binaries and archives [Others]
         if: ${{ !startsWith(matrix.os, 'windows') }}
         run: |
-          sha256sum uad-ng${{ matrix.update_name }}-${{ matrix.build_target }} | tee uad-ng${{ matrix.update_name }}-${{ matrix.build_target }}-checksum
-          sha256sum uad-ng${{ matrix.update_name }}-${{ matrix.build_target }}.tar.gz | tee uad-ng${{ matrix.update_name }}-${{ matrix.build_target }}.tar.gz-checksum
+          sha256sum android-debloat-studio${{ matrix.update_name }}-${{ matrix.build_target }} | tee android-debloat-studio${{ matrix.update_name }}-${{ matrix.build_target }}-checksum
+          sha256sum android-debloat-studio${{ matrix.update_name }}-${{ matrix.build_target }}.tar.gz | tee android-debloat-studio${{ matrix.update_name }}-${{ matrix.build_target }}.tar.gz-checksum
       - name: Upload artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: uad-ng${{ matrix.update_name }}-${{ matrix.build_target }}
-          path: uad-ng-*
+          name: android-debloat-studio${{ matrix.update_name }}-${{ matrix.build_target }}
+          path: android-debloat-studio-*
 
   build-cli:
     name: Building CLI ${{ matrix.build_target }}

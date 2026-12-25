@@ -8,7 +8,17 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
-const DEFAULT_THEME: &str = "Auto (follow system theme)";
+const DEFAULT_THEME: &str = "Studio (тёмно-синяя)";
+const DEFAULT_LANGUAGE: &str = "ru";
+const DEFAULT_APP_MODE: &str = "simple";
+
+fn default_language() -> String {
+    DEFAULT_LANGUAGE.to_string()
+}
+
+fn default_app_mode() -> String {
+    DEFAULT_APP_MODE.to_string()
+}
 
 #[derive(Default, Debug, Serialize, Deserialize, Clone)]
 pub struct Config {
@@ -22,6 +32,12 @@ pub struct GeneralSettings {
     pub theme: String,
     pub expert_mode: bool,
     pub backup_folder: PathBuf,
+    #[serde(default = "default_language")]
+    pub language: String,
+    #[serde(default = "default_app_mode")]
+    pub app_mode: String,
+    #[serde(default)]
+    pub onboarding_completed: bool,
 }
 
 #[derive(Default, Debug, Clone)]
@@ -49,6 +65,9 @@ impl Default for GeneralSettings {
             theme: DEFAULT_THEME.to_string(),
             expert_mode: false,
             backup_folder: CACHE_DIR.join("backups"),
+            language: DEFAULT_LANGUAGE.to_string(),
+            app_mode: DEFAULT_APP_MODE.to_string(),
+            onboarding_completed: false,
         }
     }
 }
@@ -173,6 +192,9 @@ multi_user_mode = false
             theme: "Light".to_string(),
             expert_mode: true,
             backup_folder: dir.path().join("backups"),
+            language: "ru".to_string(),
+            app_mode: "pro".to_string(),
+            onboarding_completed: true,
         };
         config.save_device_settings_to_path(device, general, &path);
 

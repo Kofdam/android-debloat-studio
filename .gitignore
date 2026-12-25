@@ -1,3 +1,8 @@
 debug/
 target/
+platform-tools/
+backups/
+web/backups/
+selection_export.txt
 *.log
+.DS_Store

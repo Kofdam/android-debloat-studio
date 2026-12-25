@@ -1,17 +1,30 @@
-use crate::helpers::button_primary;
+use crate::gui::{Message, View};
+use crate::i18n::Lang;
 use crate::theme::Theme;
 pub use crate::views::about::Message as AboutMessage;
 pub use crate::views::list::{List as AppsView, LoadingState as ListLoadingState};
-use crate::{gui::Message, style, widgets::text};
+use crate::views::settings::AppMode;
+use crate::{style, widgets::text};
 use iced::widget::{Space, button, container, pick_list, row, tooltip};
-use iced::{Alignment, Element, Font, Length, Renderer, alignment, font};
+use iced::{Alignment, Color, Element, Font, Length, Renderer, alignment, font};
 pub use uad_core::sync::Phone;
 use uad_core::update::{SelfUpdateState, SelfUpdateStatus};
+
 /// resources/assets/icons.ttf, loaded in [`crate::gui::UadGui`]
 pub const ICONS: Font = Font {
     family: font::Family::Name("icomoon"),
     ..Font::DEFAULT
 };
+
+fn nav_button<'a>(
+    content: impl Into<Element<'a, Message, Theme, Renderer>>,
+    active: bool,
+    padding: [u16; 2],
+) -> button::Button<'a, Message, Theme, Renderer> {
+    button(content)
+        .padding(padding)
+        .style(style::Button::Pill(active))
+}
 
 #[allow(
     clippy::too_many_lines,
@@ -22,28 +35,45 @@ pub fn nav_menu<'a>(
     selected_device: Option<Phone>,
     apps_view: &AppsView,
     self_update_state: &SelfUpdateState,
+    active_view: View,
+    lang: Lang,
+    app_mode: AppMode,
 ) -> Element<'a, Message, Theme, Renderer> {
-    let apps_refresh_btn = button_primary(
+    let apps_refresh_btn = nav_button(
         text("\u{E900}")
             .font(ICONS)
-            .width(22)
+            .size(13)
+            .width(18)
             .align_x(alignment::Horizontal::Center),
+        false,
+        [7, 10],
     )
     .on_press(Message::RefreshButtonPressed);
 
     let apps_refresh_tooltip = tooltip(
         apps_refresh_btn,
-        "Refresh apps (Ctrl+Shift+5)",
+        lang.pick(
+            "Обновить список (Ctrl+Shift+5)",
+            "Refresh apps (Ctrl+Shift+5)",
+        ),
         tooltip::Position::Bottom,
     )
     .style(style::Container::Tooltip)
     .gap(4);
 
-    let reboot_btn = button_primary("Reboot").on_press(Message::RebootButtonPressed);
+    let reboot_btn = nav_button(
+        text(lang.pick("Перезагрузка", "Reboot")).size(13),
+        false,
+        [6, 12],
+    )
+    .on_press(Message::RebootButtonPressed);
 
     let reboot_btn = tooltip(
         reboot_btn,
-        "Reboot device (Ctrl+Shift+R)",
+        lang.pick(
+            "Перезагрузить устройство (Ctrl+Shift+R)",
+            "Reboot device (Ctrl+Shift+R)",
+        ),
         tooltip::Position::Bottom,
     )
     .style(style::Container::Tooltip)
@@ -51,72 +81,175 @@ pub fn nav_menu<'a>(
 
     let uad_version_text = if let Some(r) = &self_update_state.latest_release {
         match self_update_state.status {
-            SelfUpdateStatus::Failed => text(format!("Failed to update to {}", r.tag_name)),
-            SelfUpdateStatus::Checking => text(SelfUpdateStatus::Checking.to_string()),
+            SelfUpdateStatus::Failed => text(format!(
+                "{} {}",
+                lang.pick("Ошибка обновления до", "Failed to update to"),
+                r.tag_name
+            )),
+            SelfUpdateStatus::Checking => text(lang.pick("Проверка...", "Checking...")),
             SelfUpdateStatus::Done => text(format!(
-                "Update available: {} -> {}",
+                "{}: {} -> {}",
+                lang.pick("Обновление", "Update"),
                 env!("CARGO_PKG_VERSION"),
                 r.tag_name
             )),
-            SelfUpdateStatus::Updating => text("Updating please wait..."),
+            SelfUpdateStatus::Updating => text(lang.pick("Обновление...", "Updating...")),
         }
     } else {
-        text(format!("v{}", env!("CARGO_PKG_VERSION")))
+        text(format!("v{}", env!("CARGO_PKG_VERSION"))).style(style::Text::Commentary)
     };
 
     let update_btn = if self_update_state.latest_release.is_some() {
-        button("Update")
-            .on_press(Message::AboutAction(AboutMessage::DoSelfUpdate))
-            .padding([5, 10])
-            .style(style::Button::SelfUpdate)
+        nav_button(
+            text(lang.pick("Обновить", "Update")).size(13),
+            true,
+            [6, 12],
+        )
+        .on_press(Message::AboutAction(AboutMessage::DoSelfUpdate))
     } else {
         button("").height(0).width(0).style(style::Button::Hidden)
     };
 
-    let apps_btn = button_primary("Apps").on_press(Message::AppsPress);
+    let apps_btn = nav_button(
+        text(lang.pick("Приложения", "Apps")).size(13),
+        active_view == View::List,
+        [6, 12],
+    )
+    .on_press(Message::AppsPress);
+    let apps_btn = tooltip(
+        apps_btn,
+        lang.pick(
+            "Список приложений (Ctrl+Shift+A)",
+            "Apps list (Ctrl+Shift+A)",
+        ),
+        tooltip::Position::Bottom,
+    )
+    .style(style::Container::Tooltip)
+    .gap(4);
 
-    let apps_btn = tooltip(apps_btn, "(Ctrl+Shift+A)", tooltip::Position::Bottom)
-        .style(style::Container::Tooltip)
-        .gap(4);
+    let about_btn = nav_button(
+        text(lang.pick("О программе", "About")).size(13),
+        active_view == View::About,
+        [6, 12],
+    )
+    .on_press(Message::AboutPressed);
+    let about_btn = tooltip(
+        about_btn,
+        lang.pick("О программе (Ctrl+Shift+I)", "About (Ctrl+Shift+I)"),
+        tooltip::Position::Bottom,
+    )
+    .style(style::Container::Tooltip)
+    .gap(4);
 
-    let about_btn = button_primary("About").on_press(Message::AboutPressed);
+    let guide_btn = nav_button(text(lang.pick("Гайд", "Guide")).size(13), false, [6, 12])
+        .on_press(Message::OpenOnboarding);
+    let guide_btn = tooltip(
+        guide_btn,
+        lang.pick("Обучение и подключение", "Setup & usage guide"),
+        tooltip::Position::Bottom,
+    )
+    .style(style::Container::Tooltip)
+    .gap(4);
 
-    let about_btn = tooltip(about_btn, "(Ctrl+Shift+I)", tooltip::Position::Bottom)
-        .style(style::Container::Tooltip)
-        .gap(4);
-
-    let settings_btn = button_primary(
+    let settings_btn = nav_button(
         text("\u{E994}")
             .font(ICONS)
-            .width(22)
+            .size(13)
+            .width(18)
             .align_x(alignment::Horizontal::Center),
+        active_view == View::Settings,
+        [7, 10],
     )
     .on_press(Message::SettingsPressed);
 
-    let settings_btn = tooltip(settings_btn, "(Ctrl+Shift+S)", tooltip::Position::Bottom)
-        .style(style::Container::Tooltip)
-        .gap(4);
+    let settings_btn = tooltip(
+        settings_btn,
+        lang.pick("Настройки (Ctrl+Shift+S)", "Settings (Ctrl+Shift+S)"),
+        tooltip::Position::Bottom,
+    )
+    .style(style::Container::Tooltip)
+    .gap(4);
+
+    let mode_switch = container(
+        row![
+            button(
+                text(lang.pick("Обычный", "Simple"))
+                    .size(12)
+                    .align_x(alignment::Horizontal::Center),
+            )
+            .padding([4, 9])
+            .style(style::Button::Pill(app_mode == AppMode::Simple))
+            .on_press(Message::SetAppMode(AppMode::Simple)),
+            button(text("PRO").size(12).align_x(alignment::Horizontal::Center),)
+                .padding([4, 9])
+                .style(style::Button::Pill(app_mode == AppMode::Pro))
+                .on_press(Message::SetAppMode(AppMode::Pro)),
+        ]
+        .spacing(2),
+    )
+    .padding(2)
+    .style(style::Container::Background);
+
+    let lang_switch = container(
+        row![
+            button(text("RU").size(12).align_x(alignment::Horizontal::Center))
+                .padding([4, 8])
+                .style(style::Button::Pill(lang == Lang::Ru))
+                .on_press(Message::SetLang(Lang::Ru)),
+            button(text("EN").size(12).align_x(alignment::Horizontal::Center))
+                .padding([4, 8])
+                .style(style::Button::Pill(lang == Lang::En))
+                .on_press(Message::SetLang(Lang::En)),
+        ]
+        .spacing(2),
+    )
+    .padding(2)
+    .style(style::Container::Background);
 
     let device_list_text = match apps_view.loading_state {
-        ListLoadingState::FindingPhones => text("Finding connected devices..."),
-        _ => text("No devices/emulators found"),
+        ListLoadingState::FindingPhones => text(lang.pick(
+            "Поиск подключённых устройств...",
+            "Finding connected devices...",
+        )),
+        _ => text(lang.pick("Устройства не найдены", "No devices found")),
     };
 
     let row = match selected_device {
-        Some(phone) => row![
-            reboot_btn,
-            apps_refresh_tooltip,
-            pick_list(device_list, Some(phone), Message::DeviceSelected,),
-            Space::new().width(Length::Fill).height(Length::Shrink),
-            uad_version_text,
-            update_btn,
-            apps_btn,
-            about_btn,
-            settings_btn,
-        ]
-        .width(Length::Fill)
-        .align_y(Alignment::Center)
-        .spacing(10),
+        Some(phone) => {
+            let battery_badge: Element<'a, Message, Theme, Renderer> =
+                if let Some(level) = phone.battery_level {
+                    let color = if level < 20 {
+                        Color::from_rgb8(0xFB, 0xBF, 0x24)
+                    } else {
+                        Color::from_rgb8(0x34, 0xD3, 0x99)
+                    };
+                    container(text(format!("🔋 {level}%")).size(13))
+                        .padding([4, 8])
+                        .style(style::Container::Badge(color, 0.14))
+                        .into()
+                } else {
+                    Space::new().width(0).into()
+                };
+
+            row![
+                reboot_btn,
+                apps_refresh_tooltip,
+                pick_list(device_list, Some(phone), Message::DeviceSelected),
+                battery_badge,
+                Space::new().width(Length::Fill).height(Length::Shrink),
+                uad_version_text,
+                update_btn,
+                apps_btn,
+                about_btn,
+                guide_btn,
+                settings_btn,
+                mode_switch,
+                lang_switch,
+            ]
+            .width(Length::Fill)
+            .align_y(Alignment::Center)
+            .spacing(8)
+        }
         None => row![
             reboot_btn,
             apps_refresh_tooltip,
@@ -126,11 +259,14 @@ pub fn nav_menu<'a>(
             update_btn,
             apps_btn,
             about_btn,
+            guide_btn,
             settings_btn,
+            mode_switch,
+            lang_switch,
         ]
         .width(Length::Fill)
         .align_y(Alignment::Center)
-        .spacing(10),
+        .spacing(8),
     };
 
     container(row)

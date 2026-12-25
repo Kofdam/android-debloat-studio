@@ -6,8 +6,8 @@
 )]
 use crate::theme::{ColorPalette, Theme};
 use iced::widget::{
-    button, checkbox, container, overlay, pick_list, radio, scrollable, text, text_editor,
-    text_input,
+    button, checkbox, container, overlay, pick_list, progress_bar, radio, scrollable, text,
+    text_editor, text_input,
 };
 use iced::{Background, Border, Color, Shadow};
 
@@ -86,6 +86,29 @@ impl text::Catalog for Theme {
     }
 }
 
+impl progress_bar::Catalog for Theme {
+    type Class<'a> = progress_bar::StyleFn<'a, Theme>;
+
+    fn default<'a>() -> <Self as progress_bar::Catalog>::Class<'a> {
+        Box::new(|t: &Theme| {
+            let p = t.palette();
+            progress_bar::Style {
+                background: Background::Color(p.base.background),
+                bar: Background::Color(p.normal.secondary),
+                border: Border {
+                    color: p.normal.surface.scale_alpha(0.25),
+                    width: 1.0,
+                    radius: 6.0.into(),
+                },
+            }
+        })
+    }
+
+    fn style(&self, class: &<Self as progress_bar::Catalog>::Class<'_>) -> progress_bar::Style {
+        (class)(self)
+    }
+}
+
 // Additional catalogs required by Iced 0.13 generic theming
 
 impl text_input::Catalog for Theme {
@@ -158,18 +181,18 @@ impl pick_list::Catalog for Theme {
         Box::new(|t: &Theme, s: pick_list::Status| {
             let p = t.palette();
             let border_color = match s {
-                pick_list::Status::Hovered => p.normal.primary,
-                _ => p.normal.primary.scale_alpha(0.5),
+                pick_list::Status::Hovered | pick_list::Status::Opened { .. } => p.normal.primary,
+                pick_list::Status::Active => p.normal.surface.scale_alpha(0.25),
             };
             pick_list::Style {
                 text_color: p.bright.surface,
                 placeholder_color: p.bright.surface,
                 handle_color: p.bright.surface,
-                background: Background::Color(p.base.background),
+                background: Background::Color(p.base.foreground),
                 border: Border {
                     color: border_color,
                     width: 1.0,
-                    radius: 2.0.into(),
+                    radius: 8.0.into(),
                 },
             }
         })
@@ -372,6 +395,54 @@ pub mod Container {
             snap: true,
         }
     }
+
+    pub fn Badge(accent: Color, alpha_bg: f32) -> impl Fn(&Theme) -> container::Style {
+        move |_theme: &Theme| container::Style {
+            background: Some(Background::Color(accent.scale_alpha(alpha_bg))),
+            text_color: Some(accent),
+            border: Border {
+                color: accent.scale_alpha(0.35),
+                width: 1.0,
+                radius: 6.0.into(),
+            },
+            shadow: Shadow::default(),
+            snap: true,
+        }
+    }
+
+    #[must_use]
+    pub fn ImpactBox(theme: &Theme) -> container::Style {
+        let _ = theme;
+        let amber = Color::from_rgb8(0xF5, 0x9E, 0x0B);
+        container::Style {
+            background: Some(Background::Color(amber.scale_alpha(0.08))),
+            text_color: Some(Color::from_rgb8(0xFD, 0xE6, 0x8A)),
+            border: Border {
+                color: amber.scale_alpha(0.25),
+                width: 1.0,
+                radius: 6.0.into(),
+            },
+            shadow: Shadow::default(),
+            snap: true,
+        }
+    }
+
+    #[must_use]
+    pub fn WarningBanner(theme: &Theme) -> container::Style {
+        let _ = theme;
+        let amber = Color::from_rgb8(0xF5, 0x9E, 0x0B);
+        container::Style {
+            background: Some(Background::Color(amber.scale_alpha(0.12))),
+            text_color: Some(Color::from_rgb8(0xFC, 0xD3, 0x4D)),
+            border: Border {
+                color: amber.scale_alpha(0.35),
+                width: 1.0,
+                radius: 8.0.into(),
+            },
+            shadow: Shadow::default(),
+            snap: true,
+        }
+    }
 }
 
 pub mod Button {
@@ -452,12 +523,12 @@ pub mod Button {
         let p = theme.palette();
         match status {
             button::Status::Hovered => button::Style {
-                background: Some(Background::Color(p.normal.primary.scale_alpha(0.25))),
+                background: Some(Background::Color(p.normal.primary.scale_alpha(0.14))),
                 text_color: p.bright.surface,
                 border: Border {
-                    color: p.base.background,
-                    width: 0.0,
-                    radius: 5.0.into(),
+                    color: p.normal.surface.scale_alpha(0.35),
+                    width: 1.0,
+                    radius: 10.0.into(),
                 },
                 shadow: Shadow::default(),
                 snap: true,
@@ -466,9 +537,9 @@ pub mod Button {
                 background: Some(Background::Color(p.base.foreground)),
                 text_color: p.bright.surface,
                 border: Border {
-                    color: p.base.background,
-                    width: 0.0,
-                    radius: 5.0.into(),
+                    color: p.normal.surface.scale_alpha(0.18),
+                    width: 1.0,
+                    radius: 10.0.into(),
                 },
                 shadow: Shadow::default(),
                 snap: true,
@@ -480,12 +551,103 @@ pub mod Button {
     pub fn SelectedPackage(theme: &Theme, _status: button::Status) -> button::Style {
         let p = theme.palette();
         button::Style {
-            background: Some(Background::Color(p.normal.primary.scale_alpha(0.25))),
-            text_color: p.bright.primary,
+            background: Some(Background::Color(p.normal.primary.scale_alpha(0.22))),
+            text_color: p.bright.surface,
             border: Border {
                 color: p.normal.primary,
-                width: 0.0,
-                radius: 5.0.into(),
+                width: 1.0,
+                radius: 10.0.into(),
+            },
+            shadow: Shadow::default(),
+            snap: true,
+        }
+    }
+
+    pub fn StatCard(
+        accent: Color,
+        active: bool,
+    ) -> impl Fn(&Theme, button::Status) -> button::Style {
+        move |theme: &Theme, status: button::Status| {
+            let p = theme.palette();
+            let is_hover = matches!(status, button::Status::Hovered | button::Status::Pressed);
+            button::Style {
+                background: Some(Background::Color(if active {
+                    accent.scale_alpha(0.12)
+                } else if is_hover {
+                    p.base.foreground.scale_alpha(0.95)
+                } else {
+                    p.base.foreground
+                })),
+                text_color: p.bright.surface,
+                border: Border {
+                    color: if active || is_hover {
+                        accent
+                    } else {
+                        accent.scale_alpha(0.45)
+                    },
+                    width: if active { 1.5 } else { 1.0 },
+                    radius: 10.0.into(),
+                },
+                shadow: Shadow::default(),
+                snap: true,
+            }
+        }
+    }
+
+    pub fn Pill(active: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
+        move |theme: &Theme, status: button::Status| {
+            let p = theme.palette();
+            let is_disabled = matches!(status, button::Status::Disabled);
+            let is_hover = matches!(status, button::Status::Hovered | button::Status::Pressed);
+            button::Style {
+                background: Some(Background::Color(if is_disabled {
+                    p.base.foreground.scale_alpha(0.55)
+                } else if active {
+                    p.normal.primary
+                } else if is_hover {
+                    p.normal.primary.scale_alpha(0.22)
+                } else {
+                    p.base.foreground
+                })),
+                text_color: if is_disabled {
+                    p.normal.surface.scale_alpha(0.55)
+                } else if active {
+                    Color::WHITE
+                } else {
+                    p.bright.surface
+                },
+                border: Border {
+                    color: if is_disabled {
+                        p.normal.surface.scale_alpha(0.12)
+                    } else if active {
+                        p.normal.primary
+                    } else {
+                        p.normal.surface.scale_alpha(0.25)
+                    },
+                    width: 1.0,
+                    radius: 8.0.into(),
+                },
+                shadow: Shadow::default(),
+                snap: true,
+            }
+        }
+    }
+
+    #[must_use]
+    pub fn SafeAction(theme: &Theme, status: button::Status) -> button::Style {
+        let p = theme.palette();
+        let is_hover = matches!(status, button::Status::Hovered | button::Status::Pressed);
+        button::Style {
+            background: Some(Background::Color(if is_hover {
+                p.normal.secondary.scale_alpha(0.25)
+            } else {
+                p.base.foreground
+            })),
+            text_color: p.bright.secondary,
+            border: Border {
+                color: p.normal.secondary.scale_alpha(0.55),
+                width: 1.0,
+                radius: 8.0.into(),
             },
             shadow: Shadow::default(),
             snap: true,

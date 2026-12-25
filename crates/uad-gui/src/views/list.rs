@@ -1,16 +1,22 @@
 use crate::helpers::button_primary;
+use crate::i18n::{Lang, list_label, removal_label};
 use crate::style;
 use crate::theme::Theme;
 use crate::widgets::navigation_menu::ICONS;
 use log::{error, info, warn};
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 use uad_core::config::DeviceSettings;
-use uad_core::sync::{AdbError, Phone, User, apply_pkg_state_commands};
+use uad_core::sync::{
+    AdbError, Phone, User, apply_pkg_state_commands, permanent_uninstall_package,
+};
 use uad_core::uad_lists::{
     Opposite, PackageHashMap, PackageState, Removal, UadList, UadListState, load_debloat_lists,
+    load_en_debloat_lists,
 };
 use uad_core::utils::{
-    EXPORT_FILE_NAME, NAME, export_selection, fetch_packages, matches_search, open_url,
+    EXPORT_FILE_NAME, NAME, export_selection, fetch_packages_with_deletable, matches_search,
+    open_url,
 };
 
 use crate::views::settings::Settings;
@@ -20,9 +26,9 @@ use crate::widgets::text;
 use iced::widget::scrollable::{Direction, Scrollbar};
 use iced::widget::{
     Column, Space, button, checkbox, column, container, pick_list, radio, row, rule, scrollable,
-    text_editor, text_input, tooltip,
+    text_input, tooltip,
 };
-use iced::{Alignment, Element, Length, Renderer, Task, alignment};
+use iced::{Alignment, Color, Element, Length, Renderer, Task, alignment};
 
 #[derive(Debug, Default, Clone)]
 pub struct PackageInfo {
@@ -44,8 +50,22 @@ pub enum LoadingState {
     FailedToUpdate,
 }
 
-#[derive(Default, Debug)]
-#[allow(clippy::struct_excessive_bools, reason = "Not a state-machine")]
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum QuickFilter {
+    All,
+    #[default]
+    Safe,
+    Caution,
+    Disabled,
+    Oem,
+    Google,
+    Deletable,
+    Danger,
+    Unlisted,
+}
+
+#[derive(Debug)]
+#[allow(clippy::struct_excessive_bools, reason = "UI flags and modal toggles")]
 pub struct List {
     pub loading_state: LoadingState,
     pub uad_lists: PackageHashMap,
@@ -55,21 +75,42 @@ pub struct List {
     filtered_packages: Vec<usize>,
     /// Vec of `(user_index, pkg_index)`
     selected_packages: Vec<(usize, usize)>,
-    selected_removal: Option<Removal>,
-    selected_package_state: Option<PackageState>,
-    selected_list: Option<UadList>,
+    active_filters: BTreeSet<QuickFilter>,
+    hide_disabled: bool,
     pub selected_user: Option<User>,
-    all_selected: bool,
     pub input_value: String,
-    description: String,
-    description_content: text_editor::Content,
     selection_modal: bool,
+    confirm_delete_modal: Option<(usize, usize)>,
     error_modal: Option<String>,
     export_modal: bool,
     current_package_index: usize,
-    is_adb_satisfied: bool,
+    adb_status: Option<bool>,
     copy_confirmation: bool,
     fallback_notifications: Vec<String>,
+}
+
+impl Default for List {
+    fn default() -> Self {
+        Self {
+            loading_state: LoadingState::default(),
+            uad_lists: PackageHashMap::default(),
+            phone_packages: Vec::new(),
+            filtered_packages: Vec::new(),
+            selected_packages: Vec::new(),
+            active_filters: BTreeSet::from([QuickFilter::Safe]),
+            hide_disabled: true,
+            selected_user: None,
+            input_value: String::new(),
+            selection_modal: false,
+            confirm_delete_modal: None,
+            error_modal: None,
+            export_modal: false,
+            current_package_index: 0,
+            adb_status: None,
+            copy_confirmation: false,
+            fallback_notifications: Vec::new(),
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -81,11 +122,10 @@ pub enum Message {
     DismissFallbackNotifications,
     VerifyAndFallbackFinished(VerifyAndFallbackResult),
     SearchInputChanged(String),
-    ToggleAllSelected(bool),
-    ListSelected(UadList),
+    ToggleSelectAllInFilter,
+    QuickFilterSelected(QuickFilter),
+    ToggleHideDisabled(bool),
     UserSelected(User),
-    RemovalSelected(Removal),
-    PackageStateSelected(PackageState),
     ApplyActionOnSelection,
     List(usize, RowMessage),
     VerifyAndFallback(Result<PackageInfo, AdbError>),
@@ -93,13 +133,20 @@ pub enum Message {
     ModalHide,
     ModalUserSelected(User),
     ModalValidate,
+    ConfirmPermanentDelete,
+    PermanentDeleteFinished {
+        i_user: usize,
+        i_package: usize,
+        result: Result<String, AdbError>,
+    },
     ClearSelectedPackages,
     ADBSatisfied(bool),
+    RetryAdbCheck,
+    OpenOnboarding,
     UpdateFailed,
     GoToUrl(PathBuf),
     ExportSelection,
     SelectionExported(Result<bool, String>),
-    DescriptionEdit(text_editor::Action),
     CopyError(String),
     HideCopyConfirmation,
 }
@@ -140,6 +187,12 @@ impl List {
         match message {
             Message::ModalHide => self.on_modal_hide(),
             Message::ModalValidate => self.on_modal_validate(settings, selected_device),
+            Message::ConfirmPermanentDelete => self.on_confirm_permanent_delete(selected_device),
+            Message::PermanentDeleteFinished {
+                i_user,
+                i_package,
+                result,
+            } => self.on_permanent_delete_finished(i_user, i_package, result),
             Message::RestoringDevice(output) => self.on_restoring_device(output),
             Message::LoadUadList(remote) => self.on_load_uad_list(remote, selected_device),
             Message::LoadPhonePackages(payload) => {
@@ -147,13 +200,12 @@ impl List {
             }
             Message::ApplyFilters(packages) => self.on_apply_filters(packages),
             Message::DismissFallbackNotifications => self.on_dismiss_fallback_notifications(),
-            Message::ToggleAllSelected(selected) => {
-                self.on_toggle_all_selected(selected, settings, selected_device, list_update_state)
+            Message::ToggleSelectAllInFilter => {
+                self.on_toggle_select_all_in_filter(settings, selected_device)
             }
             Message::SearchInputChanged(letter) => self.on_search_input_changed(letter),
-            Message::ListSelected(list) => self.on_list_selected(list),
-            Message::RemovalSelected(removal) => self.on_removal_selected(removal),
-            Message::PackageStateSelected(state) => self.on_package_state_selected(state),
+            Message::QuickFilterSelected(filter) => self.on_quick_filter_selected(filter),
+            Message::ToggleHideDisabled(hide) => self.on_toggle_hide_disabled(hide),
             Message::List(i, row_msg) => self.on_list_row(i, &row_msg, settings, selected_device),
             Message::ApplyActionOnSelection => self.on_apply_action_on_selection(),
             Message::UserSelected(user) => self.on_user_selected(user),
@@ -168,15 +220,30 @@ impl List {
             }
             Message::ClearSelectedPackages => self.on_clear_selected_packages(),
             Message::ADBSatisfied(result) => self.on_adb_satisfied(result),
+            Message::RetryAdbCheck => {
+                self.adb_status = None;
+                self.loading_state = LoadingState::FindingPhones;
+                Task::none()
+            }
+            Message::OpenOnboarding | Message::Nothing => Task::none(),
             Message::UpdateFailed => self.on_update_failed(),
             Message::GoToUrl(url) => Self::on_go_to_url(url),
             Message::ExportSelection => self.on_export_selection(),
             Message::SelectionExported(res) => self.on_selection_exported(res),
-            Message::Nothing => Task::none(),
-            Message::DescriptionEdit(action) => self.on_description_edit(action),
             Message::CopyError(err) => self.on_copy_error(err),
             Message::HideCopyConfirmation => self.on_hide_copy_confirmation(),
         }
+    }
+
+    pub fn refresh_after_external_change(&mut self) {
+        Self::filter_package_lists(self);
+    }
+
+    #[must_use]
+    pub fn is_device_ready(&self, selected_device: &Phone) -> bool {
+        self.adb_status != Some(false)
+            && matches!(self.loading_state, LoadingState::Ready)
+            && !selected_device.adb_id.is_empty()
     }
 
     // Handle verification completion on the UI thread after async work
@@ -205,118 +272,320 @@ impl List {
         settings: &Settings,
         selected_device: &Phone,
     ) -> Element<'_, Message, Theme, Renderer> {
+        let lang = settings.lang;
+
+        if self.adb_status == Some(false) {
+            return adb_missing_view(lang);
+        }
+
         match &self.loading_state {
             LoadingState::DownloadingList => waiting_view(
-                &format!("Downloading latest {NAME} lists from GitHub. Please wait..."),
-                Some(button("No internet?").on_press(Message::LoadUadList(false))),
+                &match lang {
+                    Lang::Ru => format!("Загрузка актуальной базы {NAME}... Подождите..."),
+                    Lang::En => format!("Loading {NAME} package database... Please wait..."),
+                },
+                Some(
+                    button(lang.pick("Загрузить оффлайн", "Load offline"))
+                        .on_press(Message::LoadUadList(false)),
+                ),
                 style::Text::Default,
             ),
-            LoadingState::FindingPhones => {
-                if self.is_adb_satisfied {
-                    waiting_view("Finding connected devices...", None, style::Text::Default)
-                } else {
-                    waiting_view(
-                        "ADB is not installed on your system, install ADB and relaunch application.",
-                        Some(button("Read on how to get started.")
-                    .on_press(Message::GoToUrl(PathBuf::from(
-                        "https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation/wiki/Getting-started",
-                    )))),
-                        style::Text::Danger,
-                    )
-                }
-            }
+            LoadingState::FindingPhones => waiting_view(
+                lang.pick(
+                    "Проверка ADB и поиск подключённых устройств...",
+                    "Checking ADB and searching for connected devices...",
+                ),
+                None,
+                style::Text::Default,
+            ),
             LoadingState::LoadingPackages => waiting_view(
-                "Pulling packages from the device. Please wait...",
+                lang.pick(
+                    "Считывание списка пакетов с устройства. Подождите...",
+                    "Loading packages from device. Please wait...",
+                ),
                 None,
                 style::Text::Default,
             ),
             LoadingState::UpdatingUad => waiting_view(
-                &format!("Updating {NAME}. Please wait..."),
+                &match lang {
+                    Lang::Ru => format!("Обновление {NAME}. Подождите..."),
+                    Lang::En => format!("Updating {NAME}. Please wait..."),
+                },
                 None,
                 style::Text::Default,
             ),
             LoadingState::RestoringDevice(device) => waiting_view(
-                &format!("Restoring device: {device}"),
+                &match lang {
+                    Lang::Ru => format!("Восстановление устройства: {device}"),
+                    Lang::En => format!("Restoring device: {device}"),
+                },
                 None,
                 style::Text::Default,
             ),
-            LoadingState::Ready => self.ready_view(settings, selected_device),
+            LoadingState::Ready => {
+                if selected_device.adb_id.is_empty() {
+                    no_device_view(lang)
+                } else {
+                    self.ready_view(settings, selected_device)
+                }
+            }
             LoadingState::FailedToUpdate => waiting_view(
-                "Failed to download update",
-                Some(button("Go back").on_press(Message::LoadUadList(false))),
+                lang.pick("Не удалось скачать обновление", "Failed to download update"),
+                Some(button(lang.pick("Назад", "Back")).on_press(Message::LoadUadList(false))),
                 style::Text::Danger,
             ),
         }
     }
 
-    fn control_panel(&self, selected_device: &Phone) -> Element<'_, Message, Theme, Renderer> {
-        let search_packages = text_input("Search packages...", &self.input_value)
-            .width(Length::Fill)
-            .on_input(Message::SearchInputChanged)
-            .padding([5, 10]);
+    fn stats_cards_row(&self, lang: Lang) -> Element<'_, Message, Theme, Renderer> {
+        let user_pkgs = self
+            .phone_packages
+            .get(self.selected_user.unwrap_or_default().index)
+            .map_or(&[][..], Vec::as_slice);
 
-        let select_all_checkbox = checkbox(self.all_selected)
-            .on_toggle(Message::ToggleAllSelected)
-            .size(20)
-            .style(style::CheckBox::SettingsEnabled)
-            .spacing(0); // no label, so remove space entirely
+        let safe_count = user_pkgs
+            .iter()
+            .filter(|p| p.removal == Removal::Recommended && p.state == PackageState::Enabled)
+            .count();
+        let caution_count = user_pkgs
+            .iter()
+            .filter(|p| {
+                matches!(p.removal, Removal::Advanced | Removal::Expert)
+                    && p.state == PackageState::Enabled
+            })
+            .count();
+        let disabled_count = user_pkgs
+            .iter()
+            .filter(|p| matches!(p.state, PackageState::Disabled | PackageState::Uninstalled))
+            .count();
+        let danger_count = user_pkgs
+            .iter()
+            .filter(|p| p.removal == Removal::Unsafe)
+            .count();
 
-        let col_sel_all = row![
-            tooltip(
-                select_all_checkbox,
-                if self.all_selected {
-                    "Deselect all"
-                } else {
-                    "Select all"
-                },
-                tooltip::Position::Top,
+        let make_card = |label: &'static str, count: usize, accent: Color, filter: QuickFilter| {
+            let active = self.active_filters.contains(&filter);
+            button(
+                column![
+                    text(label).size(12).style(style::Text::Commentary),
+                    text(count.to_string())
+                        .size(22)
+                        .style(style::Text::Color(accent)),
+                ]
+                .spacing(2),
             )
-            .style(style::Container::Tooltip)
-            .gap(4)
-        ]
-        .padding(8);
-
-        let user_picklist = pick_list(
-            selected_device.user_list.clone(),
-            self.selected_user,
-            Message::UserSelected,
-        )
-        .width(85);
-
-        let list_picklist =
-            pick_list(UadList::ALL, self.selected_list, Message::ListSelected).width(96);
-
-        let package_state_picklist = pick_list(
-            PackageState::ALL,
-            self.selected_package_state,
-            Message::PackageStateSelected,
-        )
-        .width(120);
-
-        let removal_picklist = pick_list(
-            Removal::ALL,
-            self.selected_removal,
-            Message::RemovalSelected,
-        )
-        .width(150);
+            .padding([10, 14])
+            .width(Length::FillPortion(1))
+            .style(style::Button::StatCard(accent, active))
+            .on_press(Message::QuickFilterSelected(filter))
+        };
 
         row![
-            col_sel_all,
-            search_packages,
-            user_picklist,
-            removal_picklist,
-            package_state_picklist,
-            list_picklist,
+            make_card(
+                lang.pick("Безопасно отключить", "Safe to disable"),
+                safe_count,
+                Color::from_rgb8(0x10, 0xB9, 0x81),
+                QuickFilter::Safe,
+            ),
+            make_card(
+                lang.pick("С осторожностью", "Caution"),
+                caution_count,
+                Color::from_rgb8(0xF5, 0x9E, 0x0B),
+                QuickFilter::Caution,
+            ),
+            make_card(
+                lang.pick("Отключено сейчас", "Disabled now"),
+                disabled_count,
+                Color::from_rgb8(0x81, 0x8C, 0xF8),
+                QuickFilter::Disabled,
+            ),
+            make_card(
+                lang.pick("Системные / Опасно", "System / Unsafe"),
+                danger_count,
+                Color::from_rgb8(0xF4, 0x3F, 0x5E),
+                QuickFilter::Danger,
+            ),
         ]
+        .spacing(10)
+        .width(Length::Fill)
+        .into()
+    }
+
+    fn filter_pills_row(
+        &self,
+        selected_device: &Phone,
+        lang: Lang,
+    ) -> Element<'_, Message, Theme, Renderer> {
+        let user_pkgs = self
+            .phone_packages
+            .get(self.selected_user.unwrap_or_default().index)
+            .map_or(&[][..], Vec::as_slice);
+        let oem_label = detect_device_oem_label(&selected_device.model, user_pkgs, lang);
+
+        let make_pill = |label: &'static str, filter: QuickFilter| {
+            let active = if filter == QuickFilter::All {
+                self.active_filters.is_empty()
+            } else {
+                self.active_filters.contains(&filter)
+            };
+            button(text(label).size(13))
+                .padding([5, 11])
+                .style(style::Button::Pill(active))
+                .on_press(Message::QuickFilterSelected(filter))
+        };
+
+        let hide_disabled_cb = checkbox(self.hide_disabled)
+            .label(lang.pick(
+                "Не отображать отключённые сервисы",
+                "Hide disabled services",
+            ))
+            .on_toggle(Message::ToggleHideDisabled)
+            .size(18)
+            .style(style::CheckBox::SettingsEnabled);
+
+        row![
+            make_pill(lang.pick("Все", "All"), QuickFilter::All),
+            make_pill(lang.pick("Безопасно", "Safe"), QuickFilter::Safe),
+            make_pill(lang.pick("Осторожно", "Caution"), QuickFilter::Caution),
+            make_pill(lang.pick("Отключённые", "Disabled"), QuickFilter::Disabled),
+            make_pill(oem_label, QuickFilter::Oem),
+            make_pill("Google", QuickFilter::Google),
+            make_pill(
+                lang.pick("Удалить навсегда", "Deletable"),
+                QuickFilter::Deletable,
+            ),
+            make_pill(lang.pick("Опасно", "Unsafe"), QuickFilter::Danger),
+            make_pill(
+                lang.pick("Не протестировано", "Untested"),
+                QuickFilter::Unlisted,
+            ),
+            Space::new().width(Length::Fill),
+            hide_disabled_cb,
+        ]
+        .spacing(8)
         .width(Length::Fill)
         .align_y(Alignment::Center)
-        .spacing(6)
-        .padding(iced::Padding {
-            top: 0.0,
-            right: 16.0,
-            bottom: 0.0,
-            left: 0.0,
-        })
+        .into()
+    }
+
+    fn control_panel(
+        &self,
+        settings: &Settings,
+        selected_device: &Phone,
+    ) -> Element<'_, Message, Theme, Renderer> {
+        let lang = settings.lang;
+        let search_packages = text_input(
+            lang.pick(
+                "Поиск по названию, package ID и описанию...",
+                "Search by name, package ID, or description...",
+            ),
+            &self.input_value,
+        )
+        .width(Length::Fill)
+        .on_input(Message::SearchInputChanged)
+        .padding([6, 12]);
+
+        let mut toolbar = row![search_packages];
+
+        if selected_device.user_list.len() > 1 {
+            let user_picklist = pick_list(
+                selected_device.user_list.clone(),
+                self.selected_user,
+                Message::UserSelected,
+            )
+            .width(105);
+            toolbar = toolbar.push(user_picklist);
+        }
+
+        let toolbar_row = toolbar
+            .width(Length::Fill)
+            .align_y(Alignment::Center)
+            .spacing(8);
+
+        column![
+            self.stats_cards_row(lang),
+            toolbar_row,
+            self.filter_pills_row(selected_device, lang),
+            self.selection_actions_row(settings, lang),
+        ]
+        .spacing(10)
+        .width(Length::Fill)
+        .into()
+    }
+
+    fn selectable_filter_indices(&self, settings: &Settings, user_index: usize) -> Vec<usize> {
+        self.filtered_packages
+            .iter()
+            .copied()
+            .filter(|&i| {
+                self.phone_packages
+                    .get(user_index)
+                    .and_then(|pkgs| pkgs.get(i))
+                    .is_some_and(|p| {
+                        p.removal != Removal::Unsafe
+                            || p.state != PackageState::Enabled
+                            || settings.general.expert_mode
+                    })
+            })
+            .collect()
+    }
+
+    fn selection_actions_row(
+        &self,
+        settings: &Settings,
+        lang: Lang,
+    ) -> Element<'_, Message, Theme, Renderer> {
+        let user_index = self.selected_user.unwrap_or_default().index;
+        let selectable_indices = self.selectable_filter_indices(settings, user_index);
+        let selectable_count = selectable_indices.len();
+        let selected_in_filter = selectable_indices
+            .iter()
+            .filter(|&&i| {
+                self.phone_packages
+                    .get(user_index)
+                    .and_then(|pkgs| pkgs.get(i))
+                    .is_some_and(|p| p.selected)
+            })
+            .count();
+        let all_filter_selected = selectable_count > 0 && selected_in_filter == selectable_count;
+
+        let select_all_label = if all_filter_selected {
+            format!("{}: {selected_in_filter}", lang.pick("Выбрано", "Selected"))
+        } else {
+            lang.pick("Выбрать всё", "Select all").to_string()
+        };
+
+        let mut select_all_btn = button(text(select_all_label).size(13))
+            .padding([6, 12])
+            .style(style::Button::Pill(all_filter_selected));
+        if selectable_count > 0 {
+            select_all_btn = select_all_btn.on_press(Message::ToggleSelectAllInFilter);
+        }
+
+        let mut clear_sel_btn = button(text(lang.pick("Снять выбор", "Clear selection")).size(13))
+            .padding([6, 12])
+            .style(style::Button::Pill(false));
+        if !self.selected_packages.is_empty() {
+            clear_sel_btn = clear_sel_btn.on_press(Message::ClearSelectedPackages);
+        }
+
+        let shown_text = text(format!(
+            "{}: {}",
+            lang.pick("Показано", "Shown"),
+            self.filtered_packages.len()
+        ))
+        .size(12)
+        .style(style::Text::Commentary);
+
+        row![
+            select_all_btn,
+            clear_sel_btn,
+            Space::new().width(6),
+            shown_text,
+        ]
+        .spacing(8)
+        .align_y(Alignment::Center)
+        .width(Length::Fill)
         .into()
     }
 
@@ -329,48 +598,62 @@ impl List {
         settings: &Settings,
         selected_device: &Phone,
     ) -> Element<'_, Message, Theme, Renderer> {
-        let packages = self
+        let lang = settings.lang;
+        let user_index = self.selected_user.unwrap_or_default().index;
+        let packages_col: Element<'_, Message, Theme, Renderer> = if self
             .filtered_packages
-            .iter()
-            .fold(column![].spacing(6), |col, &i| {
-                col.push(
-                    self.phone_packages[self.selected_user.unwrap_or_default().index][i]
-                        .view(settings, selected_device)
-                        .map(move |msg| Message::List(i, msg)),
+            .is_empty()
+        {
+            container(
+                    text(lang.pick(
+                        "По текущим фильтрам ничего не найдено. Попробуйте сменить вкладку или снять галочку «Не отображать отключённые сервисы».",
+                        "No matching packages found. Try another filter or uncheck 'Hide disabled services'.",
+                    ))
+                    .style(style::Text::Commentary),
                 )
-            });
+                .padding(24)
+                .width(Length::Fill)
+                .center_x(Length::Fill)
+                .into()
+        } else {
+            let permanent_delete_mode = self.active_filters.contains(&QuickFilter::Deletable);
+            self.filtered_packages
+                .iter()
+                .fold(column![].spacing(8), |col, &i| {
+                    col.push(
+                        self.phone_packages[user_index][i]
+                            .view(settings, selected_device, permanent_delete_mode)
+                            .map(move |msg| Message::List(i, msg)),
+                    )
+                })
+                .into()
+        };
 
-        let packages_scrollable = scrollable(packages)
-            .height(Length::FillPortion(6))
+        let packages_scrollable = scrollable(packages_col)
+            .height(Length::Fill)
             .style(style::Scrollable::Packages);
-
-        let description_scroll =
-            scrollable(text_editor(&self.description_content).on_action(Message::DescriptionEdit))
-                .style(style::Scrollable::Description);
-
-        let description_panel = container(description_scroll)
-            .padding(6)
-            .height(Length::FillPortion(2))
-            .width(Length::Fill)
-            .style(style::Container::Frame);
 
         let review_selection = {
             let tmp_widget = text(format!(
-                "Review selection ({})",
+                "{} ({})",
+                lang.pick("Просмотреть выбранное", "Review selection"),
                 self.selected_packages.len()
             ));
             if self.selected_packages.is_empty() {
-                button(tmp_widget).padding([5, 10])
+                button(tmp_widget).padding([6, 12])
             } else {
-                button_primary(tmp_widget).on_press(Message::ApplyActionOnSelection)
+                button_primary(tmp_widget)
+                    .padding([6, 12])
+                    .on_press(Message::ApplyActionOnSelection)
             }
         };
 
         let mut export_selection = button(text(format!(
-            "Export current selection ({})",
+            "{} ({})",
+            lang.pick("Экспорт выбора", "Export selection"),
             self.selected_packages.len()
         )))
-        .padding([5, 10]);
+        .padding([6, 12]);
         if !self.selected_packages.is_empty() {
             export_selection = export_selection
                 .on_press(Message::ExportSelection)
@@ -390,11 +673,18 @@ impl List {
 
         let unavailable = container(
                     column![
-                        text("ADB is not authorized to access this user!").size(20)
-                            .style(style::Text::Danger),
-                        text("The most likely reason is that it is the user of your work profile (also called Secure Folder on Samsung devices). There's really no solution, other than completely disabling your work profile in your device settings.")
-                            .style(style::Text::Commentary)
-                            .align_x(alignment::Horizontal::Center),
+                        text(lang.pick(
+                            "ADB не имеет доступа к этому профилю!",
+                            "ADB doesn't have access to this user profile!",
+                        ))
+                        .size(20)
+                        .style(style::Text::Danger),
+                        text(lang.pick(
+                            "Скорее всего, это рабочий профиль (или «Защищённая папка» на устройствах Samsung). Единственный способ — полностью отключить рабочий профиль в настройках устройства.",
+                            "This is likely a work profile (or Samsung Secure Folder). The only way to access it is to remove the work profile in device settings.",
+                        ))
+                        .style(style::Text::Commentary)
+                        .align_x(alignment::Horizontal::Center),
                     ]
                     .spacing(6)
                     .align_x(Alignment::Center)
@@ -403,7 +693,29 @@ impl List {
                 .center_x(Length::Shrink)
                 .style(style::Container::BorderedFrame);
 
-        let control_panel = self.control_panel(selected_device);
+        let control_panel = self.control_panel(settings, selected_device);
+
+        let battery_banner: Element<'_, Message, Theme, Renderer> = if let Some(level) =
+            selected_device.battery_level.filter(|&b| b < 20)
+        {
+            container(
+                    text(match lang {
+                        Lang::Ru => format!(
+                            "⚠️ Низкий заряд батареи: {level}%. Перед массовым отключением служб подключите зарядку."
+                        ),
+                        Lang::En => format!(
+                            "⚠️ Low device battery: {level}%. Please charge your phone before disabling many services."
+                        ),
+                    })
+                    .size(13),
+                )
+                .padding([8, 12])
+                .width(Length::Fill)
+                .style(style::Container::WarningBanner)
+                .into()
+        } else {
+            Space::new().into()
+        };
 
         // Fallback notifications area
         let notifications_area: Element<'_, Message, Theme, Renderer> =
@@ -418,11 +730,15 @@ impl List {
 
                 container(
                     column![
-                        text("Fallback Actions Performed:").style(style::Text::Default),
+                        text(lang.pick(
+                            "Выполнены запасные действия:",
+                            "Fallback actions performed:",
+                        ))
+                        .style(style::Text::Default),
                         column(notification_texts).spacing(4),
                         row![
                             Space::new().width(Length::Fill).height(Length::Shrink),
-                            button(text("Dismiss"))
+                            button(text(lang.pick("Скрыть", "Dismiss")))
                                 .on_press(Message::DismissFallbackNotifications)
                                 .style(style::Button::Primary)
                                 .padding([4, 10]),
@@ -435,6 +751,25 @@ impl List {
                 .into()
             };
 
+        let permanent_delete_banner: Element<'_, Message, Theme, Renderer> = if self
+            .active_filters
+            .contains(&QuickFilter::Deletable)
+        {
+            container(
+                    text(lang.pick(
+                        "⚠️ Показаны предустановленные OEM- и Google-приложения, которые можно удалить с телефона навсегда (pm uninstall). Восстановить их из бэкапа не получится.",
+                        "⚠️ Showing OEM & Google preload apps that can be permanently uninstalled (pm uninstall). They cannot be restored from backups.",
+                    ))
+                    .size(13),
+                )
+                .padding([8, 12])
+                .width(Length::Fill)
+                .style(style::Container::WarningBanner)
+                .into()
+        } else {
+            Space::new().into()
+        };
+
         let content = if selected_device.user_list.is_empty()
             || match self.selected_user {
                 Some(u) => !self.phone_packages[u.index].is_empty(),
@@ -446,15 +781,18 @@ impl List {
                 None => true,
             } {
             column![
+                battery_banner,
                 control_panel,
+                permanent_delete_banner,
                 notifications_area,
                 packages_scrollable,
-                description_panel,
                 action_row,
             ]
         } else {
             column![
+                battery_banner,
                 control_panel,
+                permanent_delete_banner,
                 notifications_area,
                 container(unavailable)
                     .height(Length::Fill)
@@ -464,6 +802,15 @@ impl List {
         .width(Length::Fill)
         .spacing(10)
         .align_x(Alignment::Center);
+
+        if let Some((u_idx, p_idx)) = self.confirm_delete_modal
+            && let Some(pkg) = self
+                .phone_packages
+                .get(u_idx)
+                .and_then(|pkgs| pkgs.get(p_idx))
+        {
+            return confirm_permanent_delete_modal(pkg, content.padding(10), lang).into();
+        }
 
         if self.selection_modal {
             return Modal::new(
@@ -479,22 +826,33 @@ impl List {
         }
 
         if self.export_modal {
-            let title = container(row![text("Success").size(24)].align_y(Alignment::Center))
-                .width(Length::Fill)
-                .style(style::Container::Frame)
-                .padding([10, 0])
-                .center_y(Length::Shrink)
-                .center_x(Length::Shrink);
+            let title = container(
+                row![text(lang.pick("Готово", "Success")).size(24)].align_y(Alignment::Center),
+            )
+            .width(Length::Fill)
+            .style(style::Container::Frame)
+            .padding([10, 0])
+            .center_y(Length::Shrink)
+            .center_x(Length::Shrink);
 
             let text_box = row![
-                text(format!("Exported current selection into file.\nFile is exported in same directory where {NAME} is located.")).width(Length::Fill),
-            ].padding(20);
+                text(match lang {
+                    Lang::Ru => format!(
+                        "Выбранные пакеты сохранены в файл.\nФайл создан в той же папке, где находится {NAME}."
+                    ),
+                    Lang::En => format!(
+                        "Selected packages exported.\nThe file is saved in the same directory as {NAME}."
+                    ),
+                })
+                .width(Length::Fill),
+            ]
+            .padding(20);
 
             let file_row = row![text(EXPORT_FILE_NAME).style(style::Text::Commentary)].padding(20);
 
             let modal_btn_row = row![
                 Space::new().width(Length::Fill).height(Length::Shrink),
-                button(text("Close").width(Length::Shrink))
+                button(text(lang.pick("Закрыть", "Close")).width(Length::Shrink))
                     .width(Length::Shrink)
                     .on_press(Message::ModalHide),
                 Space::new().width(Length::Fill).height(Length::Shrink),
@@ -512,7 +870,7 @@ impl List {
         }
 
         if let Some(err) = &self.error_modal {
-            error_view(err, content, self.copy_confirmation).into()
+            error_view(err, content, self.copy_confirmation, lang).into()
         } else {
             container(content).height(Length::Fill).padding(10).into()
         }
@@ -529,6 +887,7 @@ impl List {
         packages: &[PackageRow],
     ) -> Element<'_, Message, Theme, Renderer> {
         const PACK_NO_USER_MSG: &str = "`selected_packages` implies a user must be selected";
+        let lang = settings.lang;
 
         // 5 element slice is cheap
         let mut summaries = Removal::CATEGORIES.map(SummaryEntry::from);
@@ -555,13 +914,15 @@ impl List {
             },
         );
 
-        let title_ctn =
-            container(row![text("Review your selection").size(24)].align_y(Alignment::Center))
-                .width(Length::Fill)
-                .style(style::Container::Frame)
-                .padding([10, 0])
-                .center_y(Length::Shrink)
-                .center_x(Length::Fill);
+        let title_ctn = container(
+            row![text(lang.pick("Проверка выбранных пакетов", "Review your selection")).size(24)]
+                .align_y(Alignment::Center),
+        )
+        .width(Length::Fill)
+        .style(style::Container::Frame)
+        .padding([10, 0])
+        .center_y(Length::Shrink)
+        .center_x(Length::Fill);
 
         let users_ctn = container(radio_btn_users)
             .padding(10)
@@ -570,17 +931,23 @@ impl List {
 
         let explaination_ctn = container(
             row![
-                text("The action for the selected user will be applied to all other users")
-                    .style(style::Text::Danger),
+                text(lang.pick(
+                    "Действие для выбранного профиля будет применено ко всем остальным профилям",
+                    "The action for the selected user will be applied to all other users",
+                ))
+                .style(style::Text::Danger),
                 tooltip(
                     text("\u{EA0C}")
                         .font(ICONS)
                         .width(22)
                         .align_x(alignment::Horizontal::Center)
                         .style(style::Text::Commentary),
-                    "Let's say you choose user 0. If a selected package on user 0\n\
-                        is set to be uninstalled and if this same package is disabled on user 10,\n\
-                        then the package on both users will be uninstalled.",
+                    lang.pick(
+                        "Например, если выбрать польз. 0 и пометить пакет на удаление,\n\
+                        а у польз. 10 этот же пакет отключён — он будет удалён у обоих пользователей.",
+                        "e.g. if you select user 0 and mark a package for removal,\n\
+                        and user 10 has it disabled, it will be removed for both users.",
+                    ),
                     tooltip::Position::Top,
                 )
                 .gap(20)
@@ -594,9 +961,9 @@ impl List {
         .style(style::Container::BorderedFrame);
 
         let modal_btn_row = row![
-            button(text("Cancel")).on_press(Message::ModalHide),
+            button(text(lang.pick("Отмена", "Cancel"))).on_press(Message::ModalHide),
             Space::new().width(Length::Fill),
-            button(text("Apply")).on_press(Message::ModalValidate),
+            button(text(lang.pick("Применить", "Apply"))).on_press(Message::ModalValidate),
         ]
         .padding(iced::Padding {
             top: 0.0,
@@ -630,54 +997,60 @@ impl List {
                                     |col, selection| {
                                         col.push(
                                             row![
-                                                row![text(
+                                                row![text(removal_label(
                                                     self.phone_packages[selection.0][selection.1]
-                                                        .removal
-                                                        .to_string()
-                                                )]
-                                                .width(120),
-                                                row![text(
+                                                        .removal,
+                                                    lang
+                                                ))]
+                                                .width(135),
+                                                row![text(list_label(
                                                     self.phone_packages[selection.0][selection.1]
-                                                        .list
-                                                        .to_string()
-                                                )]
-                                                .width(55),
+                                                        .list,
+                                                    lang
+                                                ))]
+                                                .width(110),
                                                 row![text(
                                                     self.phone_packages[selection.0][selection.1]
                                                         .name
                                                         .clone()
                                                 ),]
-                                                .width(540),
+                                                .width(460),
                                                 row![match self.phone_packages[selection.0]
                                                     [selection.1]
                                                     .state
                                                 {
                                                     PackageState::Enabled =>
                                                         if settings.device.disable_mode {
-                                                            text("Disable")
+                                                            text(lang.pick("Отключить", "Disable"))
                                                                 .style(style::Text::Danger)
                                                         } else {
-                                                            text("Uninstall")
+                                                            text(lang.pick("Удалить", "Uninstall"))
                                                                 .style(style::Text::Danger)
                                                         },
                                                     PackageState::Disabled =>
-                                                        text("Enable").style(style::Text::Ok),
+                                                        text(lang.pick("Включить", "Enable"))
+                                                            .style(style::Text::Ok),
                                                     PackageState::Uninstalled =>
-                                                        text("Restore").style(style::Text::Ok),
-                                                    PackageState::All => text("Impossible")
-                                                        .style(style::Text::Danger),
+                                                        text(lang.pick("Восстановить", "Restore"))
+                                                            .style(style::Text::Ok),
+                                                    PackageState::All =>
+                                                        text(lang.pick("Невозможно", "Impossible"))
+                                                            .style(style::Text::Danger),
                                                 },]
-                                                .width(70),
+                                                .width(110),
                                             ]
                                             .width(Length::Shrink)
-                                            .spacing(20),
+                                            .spacing(16),
                                         )
                                     },
                                 )
                         } else {
-                            column![text("No packages selected for this user")]
-                                .align_x(Alignment::Center)
-                                .width(Length::Fill)
+                            column![text(lang.pick(
+                                "Для этого профиля не выбрано ни одного пакета",
+                                "No packages selected for this user",
+                            ))]
+                            .align_x(Alignment::Center)
+                            .width(Length::Fill)
                         },
                     )
                     .padding(10)
@@ -732,7 +1105,7 @@ impl List {
                 .align_x(Alignment::Center)
             },
         )
-        .width(900)
+        .width(940)
         .height(Length::Shrink)
         .max_height(700)
         .style(style::Container::Background)
@@ -740,29 +1113,96 @@ impl List {
     }
 
     fn filter_package_lists(&mut self) {
-        let list_filter: UadList = self.selected_list.expect("UAD-list type must be selected");
-        let package_filter: PackageState = self
-            .selected_package_state
-            .expect("pack-state must be selected");
-        let removal_filter: Removal = self
-            .selected_removal
-            .expect("removal recommendation must be selected");
+        let user_index = self.selected_user.unwrap_or_default().index;
+        let Some(user_pkgs) = self.phone_packages.get(user_index) else {
+            self.filtered_packages.clear();
+            return;
+        };
 
-        self.filtered_packages = self.phone_packages
-            [self.selected_user.expect("User must be selected").index]
+        let has_risk_filter = self.active_filters.iter().any(|f| {
+            matches!(
+                f,
+                QuickFilter::Safe
+                    | QuickFilter::Caution
+                    | QuickFilter::Danger
+                    | QuickFilter::Unlisted
+            )
+        });
+        let has_source_filter = self
+            .active_filters
+            .iter()
+            .any(|f| matches!(f, QuickFilter::Oem | QuickFilter::Google));
+        let only_disabled = self.active_filters.contains(&QuickFilter::Disabled);
+        let only_deletable = self.active_filters.contains(&QuickFilter::Deletable);
+
+        self.filtered_packages = user_pkgs
             .iter()
             // we must filter the indices associated with pack-rows,
             // that's why `enumerate` is before `filter`.
             .enumerate()
             .filter(|(_, p)| {
-                (list_filter == UadList::All || p.list == list_filter)
-                    && (package_filter == PackageState::All || p.state == package_filter)
-                    && (removal_filter == Removal::All || p.removal == removal_filter)
-                    && (self.input_value.is_empty()
-                        || matches_search(&p.name, &self.input_value, Some(&p.description)))
+                if p.permanently_deleted {
+                    return false;
+                }
+                let matches_risk = !has_risk_filter
+                    || (self.active_filters.contains(&QuickFilter::Safe)
+                        && p.removal == Removal::Recommended)
+                    || (self.active_filters.contains(&QuickFilter::Caution)
+                        && matches!(p.removal, Removal::Advanced | Removal::Expert))
+                    || (self.active_filters.contains(&QuickFilter::Danger)
+                        && p.removal == Removal::Unsafe)
+                    || (self.active_filters.contains(&QuickFilter::Unlisted)
+                        && (p.removal == Removal::Unlisted || p.list == UadList::Unlisted));
+                let matches_source = !has_source_filter
+                    || (self.active_filters.contains(&QuickFilter::Oem) && p.list == UadList::Oem)
+                    || (self.active_filters.contains(&QuickFilter::Google)
+                        && p.list == UadList::Google);
+                let matches_disabled = !only_disabled
+                    || matches!(p.state, PackageState::Disabled | PackageState::Uninstalled);
+                let matches_deletable = !only_deletable || p.is_deletable;
+                let matches_hidden = if self.hide_disabled && !only_disabled && !only_deletable {
+                    p.state == PackageState::Enabled
+                } else {
+                    true
+                };
+                let matches_query = self.input_value.is_empty()
+                    || matches_search(&p.name, &self.input_value, Some(&p.description))
+                    || (!p.description_en.is_empty()
+                        && matches_search(&p.name, &self.input_value, Some(&p.description_en)));
+                matches_risk
+                    && matches_source
+                    && matches_disabled
+                    && matches_deletable
+                    && matches_hidden
+                    && matches_query
             })
             .map(|(i, _)| i)
             .collect();
+    }
+
+    fn build_package_rows(
+        uad_list: &PackageHashMap,
+        en_list: &PackageHashMap,
+        device_serial: &str,
+        user_id: Option<u16>,
+    ) -> Vec<PackageRow> {
+        let (core_pkgs, deletable_ids) =
+            fetch_packages_with_deletable(uad_list, device_serial, user_id);
+        core_pkgs
+            .into_iter()
+            .map(|core| {
+                let mut row = PackageRow::from(&core);
+                row.is_deletable = deletable_ids.contains(&row.name);
+                if let Some(en_pkg) = en_list.get(&row.name) {
+                    row.description_en.clone_from(&en_pkg.description);
+                }
+                if let Some(ru_pkg) = uad_list.get(&row.name) {
+                    row.dependencies.clone_from(&ru_pkg.dependencies);
+                    row.needed_by.clone_from(&ru_pkg.needed_by);
+                }
+                row
+            })
+            .collect()
     }
 
     fn load_packages(
@@ -770,21 +1210,19 @@ impl List {
         device_serial: &str,
         user_list: &[User],
     ) -> Vec<Vec<PackageRow>> {
+        let en_list = load_en_debloat_lists();
         if user_list.len() <= 1 {
-            vec![
-                fetch_packages(uad_list, device_serial, None)
-                    .into_iter()
-                    .map(PackageRow::from)
-                    .collect(),
-            ]
+            vec![Self::build_package_rows(
+                uad_list,
+                &en_list,
+                device_serial,
+                None,
+            )]
         } else {
             user_list
                 .iter()
                 .map(|user| {
-                    fetch_packages(uad_list, device_serial, Some(user.id))
-                        .into_iter()
-                        .map(PackageRow::from)
-                        .collect()
+                    Self::build_package_rows(uad_list, &en_list, device_serial, Some(user.id))
                 })
                 .collect()
         }
@@ -811,8 +1249,59 @@ impl List {
     // === Split handlers to keep update short ===
     fn on_modal_hide(&mut self) -> Task<Message> {
         self.selection_modal = false;
+        self.confirm_delete_modal = None;
         self.error_modal = None;
         self.export_modal = false;
+        Task::none()
+    }
+
+    fn on_confirm_permanent_delete(&mut self, selected_device: &Phone) -> Task<Message> {
+        let Some((i_user, i_package)) = self.confirm_delete_modal.take() else {
+            return Task::none();
+        };
+        let Some(pkg_name) = self
+            .phone_packages
+            .get(i_user)
+            .and_then(|pkgs| pkgs.get(i_package))
+            .map(|p| p.name.clone())
+        else {
+            return Task::none();
+        };
+        let serial = selected_device.adb_id.clone();
+        Task::perform(
+            async move { permanent_uninstall_package(&pkg_name, &serial) },
+            move |result| Message::PermanentDeleteFinished {
+                i_user,
+                i_package,
+                result,
+            },
+        )
+    }
+
+    fn on_permanent_delete_finished(
+        &mut self,
+        i_user: usize,
+        i_package: usize,
+        result: Result<String, AdbError>,
+    ) -> Task<Message> {
+        match result {
+            Ok(_) => {
+                for pkgs in &mut self.phone_packages {
+                    if let Some(pkg) = pkgs.get_mut(i_package) {
+                        pkg.state = PackageState::Uninstalled;
+                        pkg.is_deletable = false;
+                        pkg.permanently_deleted = true;
+                        pkg.selected = false;
+                    }
+                }
+                self.selected_packages.retain(|&(_, idx)| idx != i_package);
+                Self::filter_package_lists(self);
+                let _ = i_user;
+            }
+            Err(AdbError::Generic(err)) => {
+                self.error_modal = Some(err);
+            }
+        }
         Task::none()
     }
 
@@ -885,9 +1374,8 @@ impl List {
         let i_user = self.selected_user.unwrap_or_default().index;
         self.phone_packages = packages;
         self.filtered_packages = (0..self.phone_packages[i_user].len()).collect();
-        self.selected_removal = Some(Removal::Recommended);
-        self.selected_package_state = Some(PackageState::Enabled);
-        self.selected_list = Some(UadList::All);
+        self.active_filters = BTreeSet::from([QuickFilter::Safe]);
+        self.hide_disabled = true;
         self.selected_user = Some(User::default());
         self.fallback_notifications.clear();
         Self::filter_package_lists(self);
@@ -895,26 +1383,57 @@ impl List {
         Task::none()
     }
 
-    fn on_toggle_all_selected(
+    fn on_toggle_select_all_in_filter(
         &mut self,
-        selected: bool,
-        settings: &mut Settings,
-        selected_device: &mut Phone,
-        list_update_state: &mut UadListState,
+        settings: &Settings,
+        selected_device: &Phone,
     ) -> Task<Message> {
         let i_user = self.selected_user.unwrap_or_default().index;
-        for i in self.filtered_packages.clone() {
-            if self.phone_packages[i_user][i].selected != selected {
-                #[expect(unused_must_use, reason = "side-effect")]
-                self.update(
-                    settings,
-                    selected_device,
-                    list_update_state,
-                    Message::List(i, RowMessage::ToggleSelection(selected)),
-                );
+        let target_indices = self.selectable_filter_indices(settings, i_user);
+        if target_indices.is_empty() {
+            return Task::none();
+        }
+
+        let select = !target_indices.iter().all(|&i| {
+            self.phone_packages
+                .get(i_user)
+                .and_then(|pkgs| pkgs.get(i))
+                .is_some_and(|p| p.selected)
+        });
+
+        for i_pkg in target_indices {
+            if settings.device.multi_user_mode {
+                for u in selected_device.user_list.iter().filter(|&u| !u.protected) {
+                    if let Some(pkg) = self
+                        .phone_packages
+                        .get_mut(u.index)
+                        .and_then(|pkgs| pkgs.get_mut(i_pkg))
+                    {
+                        pkg.selected = select;
+                        if select {
+                            if !self.selected_packages.contains(&(u.index, i_pkg)) {
+                                self.selected_packages.push((u.index, i_pkg));
+                            }
+                        } else {
+                            self.selected_packages.retain(|&x| x != (u.index, i_pkg));
+                        }
+                    }
+                }
+            } else if let Some(pkg) = self
+                .phone_packages
+                .get_mut(i_user)
+                .and_then(|pkgs| pkgs.get_mut(i_pkg))
+            {
+                pkg.selected = select;
+                if select {
+                    if !self.selected_packages.contains(&(i_user, i_pkg)) {
+                        self.selected_packages.push((i_user, i_pkg));
+                    }
+                } else {
+                    self.selected_packages.retain(|&x| x != (i_user, i_pkg));
+                }
             }
         }
-        self.all_selected = selected;
         Task::none()
     }
 
@@ -924,20 +1443,25 @@ impl List {
         Task::none()
     }
 
-    fn on_list_selected(&mut self, list: UadList) -> Task<Message> {
-        self.selected_list = Some(list);
+    fn on_quick_filter_selected(&mut self, filter: QuickFilter) -> Task<Message> {
+        if filter == QuickFilter::All {
+            self.active_filters.clear();
+        } else if !self.active_filters.remove(&filter) {
+            self.active_filters.insert(filter);
+            if filter == QuickFilter::Disabled {
+                // Auto-show disabled packages when explicitly activating Disabled filter.
+                self.hide_disabled = false;
+            }
+        }
         Self::filter_package_lists(self);
         Task::none()
     }
 
-    fn on_package_state_selected(&mut self, package_state: PackageState) -> Task<Message> {
-        self.selected_package_state = Some(package_state);
-        Self::filter_package_lists(self);
-        Task::none()
-    }
-
-    fn on_removal_selected(&mut self, removal: Removal) -> Task<Message> {
-        self.selected_removal = Some(removal);
+    fn on_toggle_hide_disabled(&mut self, hide: bool) -> Task<Message> {
+        self.hide_disabled = hide;
+        if hide {
+            self.active_filters.remove(&QuickFilter::Disabled);
+        }
         Self::filter_package_lists(self);
         Task::none()
     }
@@ -1005,12 +1529,20 @@ impl List {
                     (i_user, i_package),
                 ))
             }
+            RowMessage::DeletePermanently => {
+                self.confirm_delete_modal = Some((i_user, i_package));
+                Task::none()
+            }
             RowMessage::PackagePressed => {
-                self.description = package.clone().description;
-                self.description_content = text_editor::Content::with_text(&package.description);
-                package.current = true;
-                if self.current_package_index != i_package {
-                    self.phone_packages[i_user][self.current_package_index].current = false;
+                let was_current = package.current;
+                package.current = !was_current;
+                if self.current_package_index != i_package
+                    && let Some(prev) = self
+                        .phone_packages
+                        .get_mut(i_user)
+                        .and_then(|pkgs| pkgs.get_mut(self.current_package_index))
+                {
+                    prev.current = false;
                 }
                 self.current_package_index = i_package;
                 Task::none()
@@ -1081,9 +1613,9 @@ impl List {
                                 )
                                 .map(|notification| {
                                     format!(
-                                        "Cross-User Behavior Detected:\n\n{notification}\n\n\
-                                        This is unusual behavior that may be specific to your device manufacturer (OEM). \
-                                        The package state has been successfully changed on the target user."
+                                        "Обнаружено межпрофильное изменение:\n\n{notification}\n\n\
+                                        Это особенность прошивки производителя (OEM). \
+                                        Состояние пакета для выбранного профиля успешно изменено."
                                     )
                                 });
 
@@ -1116,32 +1648,31 @@ impl List {
                                 );
 
                                 let state_description = match actual_state_opt {
-                                    Some(PackageState::Uninstalled) => "remains uninstalled",
-                                    Some(PackageState::Disabled) => "was disabled",
-                                    Some(PackageState::Enabled) => "was enabled",
+                                    Some(PackageState::Uninstalled) => "остался удалён",
+                                    Some(PackageState::Disabled) => "оказался отключён",
+                                    Some(PackageState::Enabled) => "остался включён",
                                     Some(PackageState::All) => {
-                                        "unexpected state (error determining state)"
+                                        "получил неожиданное состояние (ошибка определения)"
                                     }
-                                    None => "does not exist on device",
+                                    None => "отсутствует на устройстве",
                                 };
 
                                 let (notification, new_state) = match fallback_result {
                                     Ok(fallback_action) => (
                                         Some(format!(
-                                            "Package '{pkg_name}' was {} but {} instead. Fallback: {fallback_action}",
+                                            "Пакет «{pkg_name}» должен был быть {}, но в итоге {state_description}. Запасное действие: {fallback_action}",
                                             match wanted_state {
-                                                PackageState::Uninstalled => "uninstalled",
-                                                PackageState::Disabled => "disabled",
-                                                PackageState::Enabled => "enabled",
-                                                PackageState::All => "modified",
+                                                PackageState::Uninstalled => "удалён",
+                                                PackageState::Disabled => "отключён",
+                                                PackageState::Enabled => "включён",
+                                                PackageState::All => "изменён",
                                             },
-                                            state_description
                                         )),
                                         actual_state,
                                     ),
                                     Err(err) => (
                                         Some(format!(
-                                            "Package '{pkg_name}' verification failed: {err}"
+                                            "Не удалось подтвердить состояние «{pkg_name}»: {err}"
                                         )),
                                         current_state, // no change if fallback failed
                                     ),
@@ -1303,12 +1834,17 @@ impl List {
     }
 
     fn on_clear_selected_packages(&mut self) -> Task<Message> {
+        for user_pkgs in &mut self.phone_packages {
+            for pkg in user_pkgs {
+                pkg.selected = false;
+            }
+        }
         self.selected_packages = Vec::new();
         Task::none()
     }
 
     fn on_adb_satisfied(&mut self, result: bool) -> Task<Message> {
-        self.is_adb_satisfied = result;
+        self.adb_status = Some(result);
         Task::none()
     }
 
@@ -1343,16 +1879,6 @@ impl List {
         Task::none()
     }
 
-    fn on_description_edit(&mut self, action: text_editor::Action) -> Task<Message> {
-        match action {
-            text_editor::Action::Scroll { lines: _ } | text_editor::Action::Edit(_) => {}
-            _ => {
-                self.description_content.perform(action);
-            }
-        }
-        Task::none()
-    }
-
     fn on_copy_error(&mut self, err: String) -> Task<Message> {
         self.copy_confirmation = true;
         Task::batch(vec![
@@ -1377,13 +1903,142 @@ impl List {
         Task::none()
     }
 }
+fn detect_device_oem_label(
+    device_model: &str,
+    packages: &[PackageRow],
+    lang: Lang,
+) -> &'static str {
+    let m = device_model.to_lowercase();
+    if m.contains("samsung") || m.starts_with("sm-") {
+        return "Samsung / One UI";
+    }
+    if m.contains("oneplus") || m.starts_with("cph") || m.starts_with("le") {
+        return "OnePlus / ColorOS";
+    }
+    if m.contains("xiaomi") || m.contains("redmi") || m.contains("poco") {
+        return "Xiaomi / HyperOS";
+    }
+    if m.contains("huawei") || m.contains("honor") {
+        return "Huawei / Honor";
+    }
+    let mut samsung_hits = 0usize;
+    let mut oplus_hits = 0usize;
+    let mut xiaomi_hits = 0usize;
+    let mut huawei_hits = 0usize;
+    for p in packages.iter().filter(|p| p.list == UadList::Oem) {
+        let id = p.name.to_lowercase();
+        if id.contains("samsung") || id.contains("sec.") || id.contains("knox") {
+            samsung_hits += 1;
+        } else if id.contains("oplus")
+            || id.contains("coloros")
+            || id.contains("oneplus")
+            || id.contains("heytap")
+        {
+            oplus_hits += 1;
+        } else if id.contains("miui") || id.contains("xiaomi") || id.contains("redmi") {
+            xiaomi_hits += 1;
+        } else if id.contains("huawei") || id.contains("honor") {
+            huawei_hits += 1;
+        }
+    }
+    let best = [
+        (samsung_hits, "Samsung / One UI"),
+        (oplus_hits, "OnePlus / ColorOS"),
+        (xiaomi_hits, "Xiaomi / HyperOS"),
+        (huawei_hits, "Huawei / Honor"),
+    ]
+    .into_iter()
+    .max_by_key(|(hits, _)| *hits);
+    match best {
+        Some((hits, label)) if hits > 0 => label,
+        _ => lang.pick("Производитель", "OEM"),
+    }
+}
+
+fn confirm_permanent_delete_modal<'a>(
+    pkg: &'a PackageRow,
+    content: Column<'a, Message, Theme, Renderer>,
+    lang: Lang,
+) -> Modal<'a, Message, Theme, Renderer> {
+    let title = container(
+        row![
+            text(lang.pick(
+                "⚠️ Удаление приложения навсегда",
+                "⚠️ Permanent App Removal",
+            ))
+            .size(22)
+            .style(style::Text::Danger),
+        ]
+        .align_y(Alignment::Center),
+    )
+    .width(Length::Fill)
+    .style(style::Container::Frame)
+    .padding([10, 14]);
+
+    let body = column![
+        text(&pkg.name)
+            .size(14)
+            .style(style::Text::Color(Color::from_rgb8(0x81, 0x8C, 0xF8))),
+        text(lang.pick(
+            "Приложение будет полностью удалено с устройства (pm uninstall).",
+            "This application will be permanently uninstalled from your device (pm uninstall).",
+        ))
+        .size(15),
+        container(
+            text(lang.pick(
+                "Восстановить его через вкладку «Отключено сейчас» или из резервной копии будет невозможно — потребуется заново скачивать или устанавливать APK вручную.",
+                "It cannot be restored via the Disabled list or from backups — you would need to reinstall the APK manually.",
+            ))
+            .size(13),
+        )
+        .padding(12)
+        .width(Length::Fill)
+        .style(style::Container::WarningBanner),
+    ]
+    .spacing(10)
+    .padding(16);
+
+    let btn_row = row![
+        button(
+            text(lang.pick("Отмена", "Cancel"))
+                .width(Length::Fill)
+                .align_x(alignment::Horizontal::Center),
+        )
+        .width(Length::Fill)
+        .padding([8, 12])
+        .style(style::Button::Pill(false))
+        .on_press(Message::ModalHide),
+        button(
+            text(lang.pick("Да, удалить навсегда", "Yes, delete forever"))
+                .width(Length::Fill)
+                .align_x(alignment::Horizontal::Center),
+        )
+        .width(Length::Fill)
+        .padding([8, 12])
+        .style(style::Button::UninstallPackage)
+        .on_press(Message::ConfirmPermanentDelete),
+    ]
+    .spacing(10)
+    .padding([0, 16]);
+
+    let modal_card = container(column![title, body, btn_row].spacing(8))
+        .width(560)
+        .height(Length::Shrink)
+        .padding(12)
+        .style(style::Container::Background);
+
+    Modal::new(content, modal_card).on_blur(Message::ModalHide)
+}
+
 fn error_view<'a>(
     error: &'a str,
     content: Column<'a, Message, Theme, Renderer>,
     copy_confirmation: bool,
+    lang: Lang,
 ) -> Modal<'a, Message, Theme, Renderer> {
     let title_ctn = container(
-        row![text("Failed to perform ADB operation").size(24)].align_y(Alignment::Center),
+        row![text(lang.pick("Ошибка операции ADB", "Failed to perform ADB operation")).size(24)]
+            .align_y(Alignment::Center),
     )
     .width(Length::Fill)
     .style(style::Container::Frame)
@@ -1394,9 +2049,9 @@ fn error_view<'a>(
     let modal_btn_row = row![
         button(
             text(if copy_confirmation {
-                "Copied!"
+                lang.pick("Скопировано!", "Copied!")
             } else {
-                "Copy error"
+                lang.pick("Копировать ошибку", "Copy error")
             })
             .width(Length::Fill)
             .align_x(alignment::Horizontal::Center),
@@ -1409,7 +2064,7 @@ fn error_view<'a>(
         })
         .style(style::Button::Primary),
         button(
-            text("Close")
+            text(lang.pick("Закрыть", "Close"))
                 .width(Length::Fill)
                 .align_x(alignment::Horizontal::Center),
         )
@@ -1432,6 +2087,139 @@ fn error_view<'a>(
         .style(style::Container::Frame);
 
     Modal::new(content, ctn).on_blur(Message::ModalHide)
+}
+
+fn adb_missing_view<'a>(lang: Lang) -> Element<'a, Message, Theme, Renderer> {
+    let title = text(lang.pick("ADB не найден в системе", "ADB was not found"))
+        .size(24)
+        .style(style::Text::Danger);
+
+    let subtitle = text(lang.pick(
+        "Для работы с Android-устройством программе требуется утилита adb (Android Platform-Tools).",
+        "Android Debug Bridge (adb / adb.exe) is required to communicate with your phone.",
+    ))
+    .size(15);
+
+    let details = column![
+        text(lang.pick(
+            "• Windows: скачайте Android Platform-Tools и положите папку platform-tools рядом с программой — либо запустите start_windows.bat (скачает автоматически).",
+            "• Windows: download Android Platform-Tools and place the platform-tools folder next to the app, or run start_windows.bat to download it automatically.",
+        ))
+        .size(14)
+        .style(style::Text::Commentary),
+        text(lang.pick(
+            "• macOS: выполните  brew install android-platform-tools  или запустите  Start Android Debloat Studio.command.",
+            "• macOS: run  brew install android-platform-tools  or launch via Start Android Debloat Studio.command.",
+        ))
+        .size(14)
+        .style(style::Text::Commentary),
+        text(lang.pick(
+            "• USB-драйверы (Windows): если телефон не виден по кабелю после установки adb, установите USB-драйвер производителя или подключитесь по Wi-Fi ADB.",
+            "• USB drivers (Windows): if your phone is still not detected over USB, install the OEM USB driver or connect via Wireless ADB.",
+        ))
+        .size(14)
+        .style(style::Text::Commentary),
+    ]
+    .spacing(8);
+
+    let actions = row![
+        button(text(lang.pick("Проверить снова", "Check again")).size(14))
+            .padding([8, 16])
+            .style(style::Button::Primary)
+            .on_press(Message::RetryAdbCheck),
+        button(text(lang.pick("Скачать Platform-Tools", "Download Platform-Tools")).size(14))
+            .padding([8, 16])
+            .style(style::Button::Pill(false))
+            .on_press(Message::GoToUrl(PathBuf::from(
+                "https://developer.android.com/tools/releases/platform-tools",
+            ))),
+        button(text(lang.pick("Открыть обучение", "Open guide")).size(14))
+            .padding([8, 16])
+            .style(style::Button::Pill(false))
+            .on_press(Message::OpenOnboarding),
+    ]
+    .spacing(10);
+
+    let card = container(
+        column![title, subtitle, details, actions]
+            .spacing(14)
+            .align_x(Alignment::Start),
+    )
+    .max_width(720)
+    .padding(24)
+    .style(style::Container::Frame);
+
+    container(card)
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .center_x(Length::Fill)
+        .center_y(Length::Fill)
+        .padding(20)
+        .into()
+}
+
+fn no_device_view<'a>(lang: Lang) -> Element<'a, Message, Theme, Renderer> {
+    let title = text(lang.pick("Смартфон не подключён", "No device connected")).size(24);
+    let subtitle = text(lang.pick(
+        "ADB готов к работе, но подключённых телефонов пока не обнаружено.",
+        "ADB is ready, but no authorized Android devices are currently connected.",
+    ))
+    .size(15)
+    .style(style::Text::Commentary);
+
+    let steps = column![
+        text(lang.pick(
+            "1. Откройте на телефоне: Настройки → О телефоне и нажмите 7 раз на «Номер сборки».",
+            "1. On your phone: Settings → About phone → tap Build number 7 times.",
+        ))
+        .size(14),
+        text(lang.pick(
+            "2. Зайдите в «Для разработчиков» и включите «Отладка по USB» (или «Беспроводная отладка»).",
+            "2. Open Developer options and enable USB Debugging (or Wireless debugging).",
+        ))
+        .size(14),
+        text(lang.pick(
+            "3. Подключите кабель в режиме «Передача файлов» и подтвердите окно «Разрешить отладку» на телефоне.",
+            "3. Connect via USB (File Transfer mode) and accept the 'Allow USB debugging' prompt on the phone.",
+        ))
+        .size(14),
+        text(lang.pick(
+            "Подсказка (Windows): если телефон не определяется по USB, установите USB-драйвер производителя или подключитесь по Wi-Fi.",
+            "Tip (Windows): if USB detection fails, install the manufacturer's USB driver or use Wireless ADB.",
+        ))
+        .size(13)
+        .style(style::Text::Commentary),
+    ]
+    .spacing(8);
+
+    let actions = row![
+        button(text(lang.pick("Обновить устройства", "Refresh devices")).size(14))
+            .padding([8, 16])
+            .style(style::Button::Primary)
+            .on_press(Message::RetryAdbCheck),
+        button(text(lang.pick("Показать обучение", "Show guide")).size(14))
+            .padding([8, 16])
+            .style(style::Button::Pill(false))
+            .on_press(Message::OpenOnboarding),
+    ]
+    .spacing(10);
+
+    let card = container(
+        column![title, subtitle, steps, actions]
+            .spacing(14)
+            .align_x(Alignment::Start),
+    )
+    .max_width(720)
+    .padding(24)
+    .style(style::Container::Frame);
+
+    container(card)
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .center_x(Length::Fill)
+        .center_y(Length::Fill)
+        .padding(20)
+        .into()
 }
 
 fn waiting_view<'a>(
@@ -1547,17 +2335,18 @@ fn run_adb_action_with_before_states(
 }
 
 fn recap<'a>(settings: &Settings, recap: &SummaryEntry) -> Element<'a, Message, Theme, Renderer> {
+    let lang = settings.lang;
     container(
         row![
-            text(recap.category.to_string())
+            text(removal_label(recap.category, lang))
                 .size(19)
                 .width(Length::FillPortion(1)),
             rule::vertical(5),
             row![
                 if settings.device.disable_mode {
-                    text("Disable").style(style::Text::Danger)
+                    text(lang.pick("Отключить", "Disable")).style(style::Text::Danger)
                 } else {
-                    text("Uninstall").style(style::Text::Danger)
+                    text(lang.pick("Удалить", "Uninstall")).style(style::Text::Danger)
                 },
                 Space::new().width(Length::Fill),
                 text(recap.discard.to_string()).style(style::Text::Danger)
@@ -1566,9 +2355,9 @@ fn recap<'a>(settings: &Settings, recap: &SummaryEntry) -> Element<'a, Message, 
             rule::vertical(5),
             row![
                 if settings.device.disable_mode {
-                    text("Enable").style(style::Text::Ok)
+                    text(lang.pick("Включить", "Enable")).style(style::Text::Ok)
                 } else {
-                    text("Restore").style(style::Text::Ok)
+                    text(lang.pick("Восстановить", "Restore")).style(style::Text::Ok)
                 },
                 Space::new().width(Length::Fill),
                 text(recap.restore.to_string()).style(style::Text::Ok)

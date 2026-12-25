@@ -18,6 +18,8 @@ pub static OS_COLOR_SCHEME: LazyLock<dark_light::Mode> =
 /// Color scheme
 pub enum Theme {
     #[default]
+    /// Studio Dark (default deep slate & indigo theme)
+    Studio,
     /// `Dark` or `Light`, according to `dark_light`
     Auto,
     /// `Dark`-ish and purple
@@ -59,7 +61,13 @@ pub struct ColorPalette {
 }
 
 impl Theme {
-    pub const ALL: [Self; 4] = [Self::Auto, Self::Lupin, Self::Dark, Self::Light];
+    pub const ALL: [Self; 5] = [
+        Self::Studio,
+        Self::Auto,
+        Self::Lupin,
+        Self::Dark,
+        Self::Light,
+    ];
 
     #[allow(
         clippy::unreadable_literal,
@@ -69,6 +77,24 @@ impl Theme {
     /// but `deref`ing a lazy-`static` is non-`const`.
     #[must_use]
     pub fn palette(self) -> ColorPalette {
+        const STUDIO: ColorPalette = ColorPalette {
+            base: BaseColors {
+                background: color!(0x090D16),
+                foreground: color!(0x111827),
+            },
+            normal: NormalColors {
+                primary: color!(0x6366F1),
+                secondary: color!(0x10B981),
+                surface: color!(0x94A3B8),
+                error: color!(0xF43F5E),
+            },
+            bright: BrightColors {
+                primary: color!(0x818CF8),
+                secondary: color!(0x34D399),
+                surface: color!(0xF1F5F9),
+                error: color!(0xFB7185),
+            },
+        };
         const DARK: ColorPalette = ColorPalette {
             base: BaseColors {
                 background: color!(0x111111),
@@ -124,12 +150,13 @@ impl Theme {
             },
         };
         match self {
+            Self::Studio => STUDIO,
             Self::Dark => DARK,
             Self::Light => LIGHT,
             Self::Lupin => LUPIN,
             Self::Auto => match *OS_COLOR_SCHEME {
                 dark_light::Mode::Light => LIGHT,
-                dark_light::Mode::Dark | dark_light::Mode::Unspecified => DARK,
+                dark_light::Mode::Dark | dark_light::Mode::Unspecified => STUDIO,
             },
         }
     }
@@ -141,10 +168,11 @@ impl std::fmt::Display for Theme {
             f,
             "{}",
             match self {
-                Self::Dark => "Dark",
-                Self::Light => "Light",
-                Self::Lupin => "Lupin",
-                Self::Auto => "Auto (follow system theme)",
+                Self::Studio => "Studio (тёмно-синяя)",
+                Self::Dark => "Тёмная",
+                Self::Light => "Светлая",
+                Self::Lupin => "Люпин",
+                Self::Auto => "Авто (как в системе)",
             }
         )
     }
@@ -154,10 +182,13 @@ impl std::fmt::Display for Theme {
 #[must_use]
 pub fn string_to_theme(theme: &str) -> Theme {
     match theme {
-        "Lupin" => Theme::Lupin,
-        "Dark" => Theme::Dark,
-        "Light" => Theme::Light,
-        _ => Theme::Auto,
+        "Lupin" | "Люпин" => Theme::Lupin,
+        "Dark" | "Тёмная" => Theme::Dark,
+        "Light" | "Светлая" => Theme::Light,
+        "Auto" | "Auto (follow system theme)" | "Авто (как в системе)" => {
+            Theme::Auto
+        }
+        _ => Theme::Studio,
     }
 }
 
@@ -210,10 +241,11 @@ impl theme::Base for Theme {
 
     fn name(&self) -> &str {
         match self {
-            Self::Dark => "Dark",
-            Self::Light => "Light",
-            Self::Lupin => "Lupin",
-            Self::Auto => "Auto",
+            Self::Studio => "Studio",
+            Self::Dark => "Тёмная",
+            Self::Light => "Светлая",
+            Self::Lupin => "Люпин",
+            Self::Auto => "Авто",
         }
     }
 }

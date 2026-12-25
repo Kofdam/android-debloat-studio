@@ -18,15 +18,18 @@ pub struct Phone {
     pub user_list: Vec<User>,
     /// Unique serial identifier
     pub adb_id: String, // could be `Copy`
+    /// Battery percentage (0..=100) if available
+    pub battery_level: Option<u8>,
 }
 
 impl Default for Phone {
     fn default() -> Self {
         Self {
-            model: "fetching devices...".to_string(),
+            model: "поиск устройств...".to_string(),
             android_sdk: 0,
             user_list: vec![],
             adb_id: String::default(),
+            battery_level: None,
         }
     }
 }
@@ -47,7 +50,7 @@ pub struct User {
 
 impl std::fmt::Display for User {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "user {}", self.id)
+        write!(f, "польз. {}", self.id)
     }
 }
 
@@ -91,26 +94,26 @@ fn make_friendly_error_message(error_output: &str, action: &str) -> String {
     // Common Samsung errors
     if error_output.contains("DELETE_FAILED_USER_RESTRICTED") {
         return format!(
-            "Cannot uninstall: This package is restricted by the device manufacturer (Samsung Knox or similar).\n\
-            Error: {error_output}\n\
-            Tip: Try disabling the package instead, or check device settings for Knox/security restrictions."
+            "Не удалось удалить: пакет защищён производителем устройства (Samsung Knox или аналогичная защита).\n\
+            Ошибка: {error_output}\n\
+            Совет: попробуйте режим «Отключить» вместо удаления или проверьте ограничения безопасности / Knox на телефоне."
         );
     }
 
     if error_output.contains("NOT_INSTALLED_FOR_USER") {
         return format!(
-            "Package is not installed for the current user.\n\
-            Error: {error_output}\n\
-            Tip: The package may be installed for a different user profile or work profile."
+            "Пакет не установлен для текущего пользователя.\n\
+            Ошибка: {error_output}\n\
+            Совет: возможно, приложение установлено только в другом профиле или в рабочем профиле."
         );
     }
 
     // Empty package name error
     if error_output.contains("Shell cannot change component state for null") {
         return format!(
-            "Invalid package: Empty package name detected.\n\
-            Error: {error_output}\n\
-            Tip: Please refresh the package list and try again."
+            "Некорректный пакет: получено пустое имя пакета.\n\
+            Ошибка: {error_output}\n\
+            Совет: обновите список пакетов и повторите попытку."
         );
     }
 
@@ -119,18 +122,18 @@ fn make_friendly_error_message(error_output: &str, action: &str) -> String {
         || error_output.contains("INSTALL_FAILED_PERMISSION_MODEL_DOWNGRADE")
     {
         return format!(
-            "Permission denied: Insufficient privileges to perform this action.\n\
-            Error: {error_output}\n\
-            Tip: This may require root access or the package is protected by the system."
+            "Доступ запрещён: недостаточно прав для выполнения операции.\n\
+            Ошибка: {error_output}\n\
+            Совет: на Xiaomi/Poco включите «Отладка по USB (Настройки безопасности)», либо пакет защищён системой."
         );
     }
 
     // Work profile / managed device errors
     if error_output.contains("DELETE_FAILED_DEVICE_POLICY_MANAGER") {
         return format!(
-            "Cannot modify: Package is managed by device policy (MDM/EMM).\n\
-            Error: {error_output}\n\
-            Tip: Contact your IT administrator if this is a work device."
+            "Нельзя изменить: пакет управляется политикой устройства (MDM/EMM).\n\
+            Ошибка: {error_output}\n\
+            Совет: обратитесь к администратору, если это корпоративное устройство."
         );
     }
 
@@ -200,6 +203,18 @@ pub fn apply_pkg_state_commands(
 
     let user = supports_multi_user(phone).then_some(selected_user);
     request_builder(&commands, &package.name, user)
+}
+
+/// Completely uninstall a non-system package from the device (`pm uninstall <pkg>`).
+pub fn permanent_uninstall_package(
+    package_name: &str,
+    device_serial: &str,
+) -> Result<String, AdbError> {
+    let cmds = request_builder(&["pm uninstall"], package_name, None);
+    let Some(cmd) = cmds.first() else {
+        return Err(AdbError::Generic("Invalid package ID".to_string()));
+    };
+    run_adb_shell_action(device_serial, cmd)
 }
 
 /// Build a command request to be sent via ADB to a device.
@@ -340,24 +355,24 @@ pub fn detect_cross_user_behavior(
                 } else {
                     let user_list = affected_users
                         .iter()
-                        .map(|uid| format!("user {uid}"))
+                        .map(|uid| format!("польз. {uid}"))
                         .collect::<Vec<_>>()
                         .join(", ");
 
                     Some(format!(
-                        "Detected cross-user uninstall: package was also uninstalled from {user_list} after uninstalling from user {target_user_id}"
+                        "Обнаружено межпрофильное удаление: пакет также удалился у {user_list} после удаления у польз. {target_user_id}"
                     ))
                 }
             } else {
                 // Case A: Uninstall → Restore (package appears on other users)
                 let user_list = after_states
                     .iter()
-                    .map(|(uid, state)| format!("user {uid} ({state:?})"))
+                    .map(|(uid, state)| format!("польз. {uid} ({state})"))
                     .collect::<Vec<_>>()
                     .join(", ");
 
                 Some(format!(
-                    "Detected cross-user restoration: package exists on {user_list} after uninstalling from user {target_user_id}"
+                    "Обнаружено межпрофильное восстановление: пакет присутствует у {user_list} после удаления у польз. {target_user_id}"
                 ))
             }
         }
@@ -383,16 +398,16 @@ pub fn detect_cross_user_behavior(
             } else {
                 let user_list = newly_appeared
                     .iter()
-                    .map(|(uid, state)| format!("user {uid} ({state:?})"))
+                    .map(|(uid, state)| format!("польз. {uid} ({state})"))
                     .collect::<Vec<_>>()
                     .join(", ");
 
                 Some(format!(
-                    "Detected cross-user restoration: package exists on {user_list} after {} from user {target_user_id}",
+                    "Обнаружено межпрофильное восстановление: пакет появился у {user_list} после {} у польз. {target_user_id}",
                     if wanted_state == PackageState::Enabled {
-                        "enabling"
+                        "включения"
                     } else {
-                        "disabling"
+                        "отключения"
                     }
                 ))
             }
@@ -475,6 +490,11 @@ pub fn get_devices_list() -> Vec<Phone> {
                         android_sdk: get_android_sdk(serial),
                         user_list: list_users_idx_prot(serial),
                         adb_id: serial.clone(),
+                        battery_level: AdbCommand::new()
+                            .shell(serial)
+                            .battery_level()
+                            .ok()
+                            .flatten(),
                     });
                 }
                 OperationResult::Ok(device_list)
@@ -510,7 +530,7 @@ pub fn get_package_state(
     if let Ok(enabled_packages) = AdbCommand::new()
         .shell(device_serial)
         .pm()
-        .list_packages_sys(Some(PmListPacksFlag::OnlyEnabled), user_id)
+        .list_packages_all(Some(PmListPacksFlag::OnlyEnabled), user_id)
         && enabled_packages.contains(&package_name.to_string())
     {
         return Some(PackageState::Enabled);
@@ -520,7 +540,7 @@ pub fn get_package_state(
     if let Ok(disabled_packages) = AdbCommand::new()
         .shell(device_serial)
         .pm()
-        .list_packages_sys(Some(PmListPacksFlag::OnlyDisabled), user_id)
+        .list_packages_all(Some(PmListPacksFlag::OnlyDisabled), user_id)
         && disabled_packages.contains(&package_name.to_string())
     {
         return Some(PackageState::Disabled);
@@ -530,7 +550,7 @@ pub fn get_package_state(
     if let Ok(all_packages) = AdbCommand::new()
         .shell(device_serial)
         .pm()
-        .list_packages_sys(Some(PmListPacksFlag::IncludeUninstalled), user_id)
+        .list_packages_all(Some(PmListPacksFlag::IncludeUninstalled), user_id)
         && all_packages.contains(&package_name.to_string())
     {
         return Some(PackageState::Uninstalled);
@@ -612,8 +632,8 @@ pub fn attempt_fallback(
             let pkg = package_with_state(package, PackageState::Enabled);
             let commands = apply_pkg_state_commands(&pkg, PackageState::Disabled, user, phone);
             execute_first_command(&commands, phone)
-                .map(|()| "disabled package instead of uninstalling".to_string())
-                .map_err(|e| format!("Failed to disable package: {e}"))
+                .map(|()| "пакет отключён вместо удаления".to_string())
+                .map_err(|e| format!("Не удалось отключить пакет: {e}"))
         }
 
         // Case 2: Tried to disable but package re-enabled itself -> try uninstall
@@ -621,14 +641,14 @@ pub fn attempt_fallback(
             let pkg = package_with_state(package, PackageState::Enabled);
             let commands = apply_pkg_state_commands(&pkg, PackageState::Uninstalled, user, phone);
             execute_first_command(&commands, phone)
-                .map_err(|e| format!("Failed to uninstall: {e}"))?;
+                .map_err(|e| format!("Не удалось удалить пакет: {e}"))?;
 
             // Verify the package was actually uninstalled
             match verify_package_state(&package.name, &phone.adb_id, Some(user.id)) {
                 Some(PackageState::Uninstalled) | None => {
-                    Ok("uninstalled package instead of disabling".to_string())
+                    Ok("пакет удалён вместо отключения".to_string())
                 }
-                _ => Err("Package still exists after uninstall attempt".to_string()),
+                _ => Err("Пакет всё ещё присутствует после попытки удаления".to_string()),
             }
         }
 
@@ -638,7 +658,7 @@ pub fn attempt_fallback(
             let uninstall_cmds =
                 apply_pkg_state_commands(&pkg, PackageState::Uninstalled, user, phone);
             execute_first_command(&uninstall_cmds, phone)
-                .map_err(|e| format!("Failed to uninstall for reinstall: {e}"))?;
+                .map_err(|e| format!("Не удалось удалить для переустановки: {e}"))?;
 
             // Now try to reinstall/enable
             let pkg_uninstalled = package_with_state(package, PackageState::Uninstalled);
@@ -646,17 +666,17 @@ pub fn attempt_fallback(
                 apply_pkg_state_commands(&pkg_uninstalled, PackageState::Enabled, user, phone);
 
             if enable_cmds.is_empty() {
-                return Ok("uninstalled package but couldn't reinstall".to_string());
+                return Ok("пакет удалён, но восстановить не удалось".to_string());
             }
 
             execute_first_command(&enable_cmds, phone)
-                .map(|()| "uninstalled and reinstalled package to enable it".to_string())
-                .map_err(|e| format!("Failed to reinstall package: {e}"))
+                .map(|()| "пакет переустановлен для повторного включения".to_string())
+                .map_err(|e| format!("Не удалось переустановить пакет: {e}"))
         }
 
         // Other cases - no fallback available
         _ => Err(format!(
-            "No fallback available for wanted state {wanted_state:?} and actual state {actual_state:?}"
+            "Нет запасного действия для целевого состояния {wanted_state} и текущего состояния {actual_state}"
         )),
     }
 }

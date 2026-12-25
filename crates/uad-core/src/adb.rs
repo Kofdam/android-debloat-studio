@@ -38,13 +38,76 @@
 //! For comprehensive info about ADB,
 //! [see this](https://android.googlesource.com/platform/packages/modules/adb/+/refs/heads/master/docs/)
 
+use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::LazyLock;
 
 #[cfg(target_os = "windows")]
 use std::os::windows::process::CommandExt;
 
 use crate::utils::is_all_w_c;
 use log::{error, info, warn};
+
+/// Resolve the `adb` executable path across PATH and standard macOS/Windows/Linux SDK locations.
+static ADB_BIN: LazyLock<PathBuf> = LazyLock::new(resolve_adb_binary);
+
+fn resolve_adb_binary() -> PathBuf {
+    let bin_name = if cfg!(target_os = "windows") {
+        "adb.exe"
+    } else {
+        "adb"
+    };
+
+    if let Some(path_var) = std::env::var_os("PATH") {
+        for dir in std::env::split_paths(&path_var) {
+            let candidate = dir.join(bin_name);
+            if candidate.is_file() {
+                return candidate;
+            }
+        }
+    }
+
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(exe_path) = std::env::current_exe()
+        && let Some(exe_dir) = exe_path.parent()
+    {
+        candidates.push(exe_dir.join("platform-tools").join(bin_name));
+        candidates.push(exe_dir.join(bin_name));
+    }
+    candidates.push(PathBuf::from("platform-tools").join(bin_name));
+
+    if cfg!(target_os = "macos") {
+        candidates.push(PathBuf::from("/opt/homebrew/bin/adb"));
+        candidates.push(PathBuf::from("/usr/local/bin/adb"));
+        if let Some(home) = dirs::home_dir() {
+            candidates.push(home.join("Library/Android/sdk/platform-tools/adb"));
+        }
+    } else if cfg!(target_os = "windows") {
+        if let Ok(local_app_data) = std::env::var("LOCALAPPDATA") {
+            candidates
+                .push(PathBuf::from(local_app_data).join("Android/Sdk/platform-tools/adb.exe"));
+        }
+    } else if let Some(home) = dirs::home_dir() {
+        candidates.push(home.join("Android/Sdk/platform-tools/adb"));
+    }
+
+    for candidate in candidates {
+        if candidate.is_file() {
+            return candidate;
+        }
+    }
+
+    PathBuf::from(bin_name)
+}
+
+#[must_use]
+pub fn adb_binary_path() -> PathBuf {
+    if ADB_BIN.is_file() {
+        ADB_BIN.clone()
+    } else {
+        resolve_adb_binary()
+    }
+}
 
 /// Convert ADB output bytes to a trimmed UTF-8 string.
 /// Uses lossy conversion to prevent panics on non-UTF8 output from certain OEMs.
@@ -81,7 +144,7 @@ impl ACommand {
     /// `adb` command builder
     #[must_use]
     pub fn new() -> Self {
-        Self(std::process::Command::new("adb"))
+        Self(std::process::Command::new(adb_binary_path()))
     }
 
     /// `shell` sub-command builder.
@@ -248,6 +311,21 @@ impl ShellCommand {
         self.0.run()
     }
 
+    /// Query the current battery percentage via `dumpsys battery`
+    pub fn battery_level(mut self) -> Result<Option<u8>, String> {
+        self.0.0.args(["dumpsys", "battery"]);
+        let out = self.0.run()?;
+        for line in out.lines() {
+            let trimmed = line.trim();
+            if let Some(val) = trimmed.strip_prefix("level:")
+                && let Ok(pct) = val.trim().parse::<u8>()
+            {
+                return Ok(Some(pct));
+            }
+        }
+        Ok(None)
+    }
+
     /// Execute an arbitrary shell action string on the device's default shell.
     /// The action string is passed as a single argument to `adb shell` and
     /// interpreted by the remote shell (which splits on spaces).
@@ -354,21 +432,18 @@ pub const PM_CLEAR_PACK: &str = "pm clear";
 #[must_use]
 pub struct PmCommand(ShellCommand);
 impl PmCommand {
-    /// `list packages -s` sub-command, [`PACK_PREFIX`] stripped from each element.
-    ///
-    /// `Ok` variant:
-    /// - isn't 100% guaranteed to contain valid pack-IDs
-    ///   but you can assume it does (except in `unsafe {}` blocks)
-    /// - isn't sorted
-    /// - duplicates never _seem_ to happen, but don't assume uniqueness
-    pub fn list_packages_sys(
+    fn list_packages_with_scope(
         mut self,
+        scope_flag: Option<&str>,
         f: Option<PmListPacksFlag>,
         user_id: Option<u16>,
     ) -> Result<Vec<String>, String> {
         let cmd = &mut self.0.0.0;
 
-        cmd.args(["list", "packages", "-s"]);
+        cmd.args(["list", "packages"]);
+        if let Some(scope) = scope_flag {
+            cmd.arg(scope);
+        }
         if let Some(s) = f {
             cmd.arg(s.to_str());
         }
@@ -378,6 +453,39 @@ impl PmCommand {
         }
 
         self.0.0.run().map(|pack_ls| parse_package_list(&pack_ls))
+    }
+
+    /// `list packages -s` sub-command, [`PACK_PREFIX`] stripped from each element.
+    ///
+    /// `Ok` variant:
+    /// - isn't 100% guaranteed to contain valid pack-IDs
+    ///   but you can assume it does (except in `unsafe {}` blocks)
+    /// - isn't sorted
+    /// - duplicates never _seem_ to happen, but don't assume uniqueness
+    pub fn list_packages_sys(
+        self,
+        f: Option<PmListPacksFlag>,
+        user_id: Option<u16>,
+    ) -> Result<Vec<String>, String> {
+        self.list_packages_with_scope(Some("-s"), f, user_id)
+    }
+
+    /// `list packages -3` sub-command for third-party / preload packages.
+    pub fn list_packages_third_party(
+        self,
+        f: Option<PmListPacksFlag>,
+        user_id: Option<u16>,
+    ) -> Result<Vec<String>, String> {
+        self.list_packages_with_scope(Some("-3"), f, user_id)
+    }
+
+    /// `list packages` sub-command across both system and third-party packages.
+    pub fn list_packages_all(
+        self,
+        f: Option<PmListPacksFlag>,
+        user_id: Option<u16>,
+    ) -> Result<Vec<String>, String> {
+        self.list_packages_with_scope(None, f, user_id)
     }
 
     /// `list users` sub-command, deserialized/parsed.

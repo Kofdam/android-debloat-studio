@@ -1,0 +1,1884 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Android Debloat Studio</title>
+  <style>
+    :root {
+      --bg: #090d16;
+      --card-bg: #111827;
+      --card-border: #1f293d;
+      --card-hover: #1f2937;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-sub: #64748b;
+      --primary: #6366f1;
+      --primary-hover: #4f46e5;
+      --safe: #10b981;
+      --safe-bg: rgba(16, 185, 129, 0.12);
+      --caution: #f59e0b;
+      --caution-bg: rgba(245, 158, 11, 0.12);
+      --danger: #f43f5e;
+      --danger-bg: rgba(244, 63, 94, 0.12);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0b1120; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+    /* Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(15, 23, 42, 0.95);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--card-border);
+      padding: 14px 24px;
+    }
+    .header-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: rgba(99, 102, 241, 0.15);
+      border: 1px solid rgba(99, 102, 241, 0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+    }
+    .brand h1 {
+      font-size: 18px;
+      font-weight: 700;
+      background: linear-gradient(90deg, #818cf8, #38bdf8, #34d399);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .brand p { font-size: 11px; color: var(--text-muted); }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .device-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #10b981;
+      display: inline-block;
+      box-shadow: 0 0 8px #10b981;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: all 0.2s ease;
+      text-decoration: none;
+    }
+    .btn-secondary {
+      background: #1e293b;
+      border-color: #334155;
+      color: #e2e8f0;
+    }
+    .btn-secondary:hover { background: #334155; }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(99, 102, 241, 0.25);
+    }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn.active-selection {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+      box-shadow: 0 2px 10px rgba(99, 102, 241, 0.28);
+    }
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: default;
+      pointer-events: none;
+    }
+
+    /* Battery Alert Banner */
+    .banner-warning {
+      background: rgba(245, 158, 11, 0.1);
+      border-bottom: 1px solid rgba(245, 158, 11, 0.3);
+      padding: 10px 24px;
+      text-align: center;
+      font-size: 12px;
+      color: #fcd34d;
+      font-weight: 500;
+      display: none;
+    }
+
+    /* Main Container */
+    main {
+      max-width: 1200px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 24px 20px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Stats Grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+    .stat-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 16px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .stat-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 16px rgba(0,0,0,0.4);
+    }
+    .stat-card.safe { border-color: rgba(16, 185, 129, 0.4); }
+    .stat-card.safe:hover { border-color: #10b981; }
+    .stat-card.safe.active { border-color: #10b981; background: rgba(16, 185, 129, 0.1); }
+    .stat-card.caution { border-color: rgba(245, 158, 11, 0.4); }
+    .stat-card.caution:hover { border-color: #f59e0b; }
+    .stat-card.caution.active { border-color: #f59e0b; background: rgba(245, 158, 11, 0.1); }
+    .stat-card.disabled { border-color: rgba(99, 102, 241, 0.4); }
+    .stat-card.disabled:hover { border-color: #6366f1; }
+    .stat-card.disabled.active { border-color: #6366f1; background: rgba(99, 102, 241, 0.1); }
+    .stat-card.danger { border-color: rgba(244, 63, 94, 0.4); }
+    .stat-card.danger:hover { border-color: #f43f5e; }
+    .stat-card.danger.active { border-color: #f43f5e; background: rgba(244, 63, 94, 0.1); }
+
+    .stat-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .stat-val {
+      font-size: 26px;
+      font-weight: 700;
+      margin-top: 8px;
+      color: #fff;
+    }
+    .stat-sub { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+
+    /* Controls Toolbar */
+    .toolbar {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .toolbar-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .search-box {
+      flex: 1;
+      min-width: 260px;
+      position: relative;
+    }
+    .search-input {
+      width: 100%;
+      background: #0b1120;
+      border: 1px solid #334155;
+      padding: 10px 14px 10px 36px;
+      border-radius: 10px;
+      font-size: 13px;
+      color: #fff;
+      outline: none;
+      transition: border 0.2s;
+    }
+    .search-input:focus { border-color: var(--primary); }
+    .search-icon {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+    .clear-search {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      display: none;
+      font-size: 12px;
+    }
+
+    .filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      padding-top: 10px;
+      font-size: 12px;
+    }
+    .selection-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding-top: 2px;
+    }
+    .pill {
+      background: #1e293b;
+      color: #cbd5e1;
+      border: 1px solid #334155;
+      padding: 5px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 12px;
+      transition: all 0.2s;
+    }
+    .pill:hover { background: #334155; }
+    .pill.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+      font-weight: 600;
+    }
+    .hide-disabled-toggle {
+      margin-left: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: #0b1120;
+      border: 1px solid #334155;
+      padding: 5px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      color: #cbd5e1;
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.2s;
+    }
+    .hide-disabled-toggle:hover { border-color: #6366f1; }
+    .hide-disabled-toggle input {
+      accent-color: var(--primary);
+      width: 14px;
+      height: 14px;
+      cursor: pointer;
+    }
+    .lang-switch {
+      display: inline-flex;
+      background: #0b1120;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .lang-btn {
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      padding: 4px 9px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .lang-btn.active {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    /* Package Cards */
+    .packages-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .pkg-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      transition: all 0.2s ease;
+    }
+    .pkg-card:hover {
+      border-color: #334155;
+      background: var(--card-hover);
+    }
+    .pkg-card.disabled {
+      opacity: 0.55;
+      background: #0d131f;
+    }
+    .pkg-card.selected {
+      border-color: var(--primary);
+      background: rgba(99, 102, 241, 0.08);
+    }
+
+    .pkg-checkbox {
+      margin-top: 4px;
+      width: 17px;
+      height: 17px;
+      cursor: pointer;
+      accent-color: var(--primary);
+    }
+    .pkg-body {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .pkg-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .pkg-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #fff;
+    }
+    .badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .badge-safe { background: var(--safe-bg); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.3); }
+    .badge-caution { background: var(--caution-bg); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.3); }
+    .badge-danger { background: var(--danger-bg); color: #f87171; border: 1px solid rgba(248, 113, 113, 0.3); }
+    .badge-user { background: rgba(56, 189, 248, 0.12); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3); }
+    .badge-status-off { background: rgba(99, 102, 241, 0.15); color: #a5b4fc; border: 1px solid rgba(99, 102, 241, 0.4); }
+    .badge-cat { background: #1e293b; color: #94a3b8; font-size: 10px; }
+
+    .pkg-id {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      color: #818cf8;
+      user-select: all;
+    }
+    .pkg-desc {
+      font-size: 12px;
+      color: #cbd5e1;
+      line-height: 1.5;
+    }
+    .pkg-impact {
+      font-size: 11px;
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.08);
+      border: 1px solid rgba(245, 158, 11, 0.2);
+      padding: 6px 10px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pkg-action {
+      flex-shrink: 0;
+    }
+    .btn-sm {
+      padding: 6px 12px;
+      font-size: 11px;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: all 0.2s;
+    }
+    .btn-off {
+      background: #1e293b;
+      border-color: #334155;
+      color: #cbd5e1;
+    }
+    .btn-off:hover {
+      background: rgba(244, 63, 94, 0.15);
+      border-color: #f43f5e;
+      color: #f43f5e;
+    }
+    .btn-on {
+      background: var(--safe-bg);
+      border-color: rgba(16, 185, 129, 0.4);
+      color: #34d399;
+    }
+    .btn-on:hover {
+      background: rgba(16, 185, 129, 0.25);
+    }
+
+    /* Floating bottom selection bar */
+    .bottom-bar {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(120px);
+      background: rgba(17, 24, 39, 0.96);
+      backdrop-filter: blur(12px);
+      border: 1px solid #374151;
+      border-radius: 16px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.7);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      z-index: 50;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      max-width: 90%;
+      width: 580px;
+    }
+    .bottom-bar.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .bottom-count {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: rgba(99, 102, 241, 0.2);
+      border: 1px solid rgba(99, 102, 241, 0.4);
+      color: #818cf8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .bottom-text { flex: 1; font-size: 13px; font-weight: 600; color: #fff; }
+    .bottom-text small { display: block; font-size: 11px; font-weight: 400; color: var(--text-muted); }
+    .btn-danger {
+      background: #e11d48;
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(225, 29, 72, 0.3);
+    }
+    .btn-danger:hover { background: #be123c; }
+
+    /* Modal */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.75);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 60;
+      padding: 16px;
+    }
+    .modal-card {
+      background: #111827;
+      border: 1px solid #374151;
+      border-radius: 16px;
+      max-width: 500px;
+      width: 100%;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.8);
+    }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #1f293d;
+      padding-bottom: 12px;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .modal-close {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 16px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      top: 80px;
+      right: 24px;
+      background: #1e293b;
+      border: 1px solid #475569;
+      color: #fff;
+      padding: 12px 18px;
+      border-radius: 12px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      font-size: 12px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      z-index: 70;
+      transform: translateX(120%);
+      opacity: 0;
+      transition: all 0.3s ease;
+      pointer-events: none;
+      max-width: 360px;
+    }
+    .toast.show {
+      transform: translateX(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Loading Spinner */
+    .spinner {
+      width: 32px;
+      height: 32px;
+      border: 3px solid rgba(99, 102, 241, 0.2);
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 40px auto 16px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Simple (Lite) Mode */
+    .simple-wrap { max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    .simple-badge { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; background: rgba(16,185,129,0.16); color: #34d399; border: 1px solid rgba(16,185,129,0.35); }
+    .simple-card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; }
+    .simple-card-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .simple-cat-check { display: inline-flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; color: #f1f5f9; cursor: pointer; }
+    .simple-cat-check input { width: 17px; height: 17px; accent-color: var(--primary); cursor: pointer; }
+    .simple-pkg-list { background: #090d16; border: 1px solid var(--card-border); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; max-height: 290px; overflow-y: auto; }
+    .simple-pkg-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; padding: 4px 6px; border-radius: 6px; cursor: pointer; }
+    .simple-pkg-item:hover { background: rgba(99,102,241,0.08); }
+    .simple-pkg-left { display: flex; align-items: center; gap: 8px; color: #e2e8f0; }
+    .simple-pkg-left input { width: 15px; height: 15px; accent-color: var(--primary); cursor: pointer; }
+    .simple-pkg-id { font-family: monospace; font-size: 11px; color: #818cf8; }
+    .simple-action-box { background: var(--card-bg); border: 1px solid rgba(99,102,241,0.45); border-radius: 12px; padding: 18px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    .progress-card { max-width: 620px; margin: 48px auto; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 14px; }
+    .progress-track { width: 100%; height: 10px; background: #090d16; border-radius: 999px; overflow: hidden; border: 1px solid var(--card-border); }
+    .progress-fill { height: 100%; background: var(--safe); width: 0%; transition: width 0.2s ease; }
+    .report-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .report-stat { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px; padding: 14px; }
+    .pro-invite { background: var(--card-bg); border: 1px solid rgba(99,102,241,0.5); border-radius: 12px; padding: 18px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon">⚡</div>
+        <div>
+          <h1>Android Debloat Studio</h1>
+          <p id="headerSubtitle">Безопасная очистка телефона с описаниями на русском</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div class="device-pill">
+          <span class="dot"></span>
+          <span id="deviceModel">Считывание устройства...</span>
+          <span id="deviceBattery" style="background: rgba(255,255,255,0.08); padding: 2px 6px; border-radius: 4px;">🔋 ...</span>
+        </div>
+
+        <button id="btnBackup" onclick="createBackup()" class="btn btn-secondary">💾 Бэкап</button>
+        <button id="btnHistory" onclick="openBackupsModal()" class="btn btn-secondary">📂 История</button>
+        <button id="btnRefresh" onclick="refreshData()" class="btn btn-secondary">🔄 Обновить</button>
+        <div class="lang-switch" title="Режим работы / App Mode">
+          <button id="modeSimple" onclick="setAppMode('simple')" class="lang-btn active">Обычный</button>
+          <button id="modePro" onclick="setAppMode('pro')" class="lang-btn">PRO</button>
+        </div>
+        <div class="lang-switch" title="Язык интерфейса / Language">
+          <button id="langRu" onclick="setLang('ru')" class="lang-btn active">RU</button>
+          <button id="langEn" onclick="setLang('en')" class="lang-btn">EN</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Battery Banner -->
+  <div id="batteryWarning" class="banner-warning">
+    ⚠️ <strong id="warnPrefix">Внимание:</strong> <span id="warnBody">Уровень заряда телефона очень низок</span> (<span id="warnBatteryVal">3%</span>). <span id="warnAdvice">Рекомендуем оставить телефон подключенным к питанию.</span>
+  </div>
+
+  <!-- Main Content -->
+  <main>
+    <!-- Simple (Lite) Mode View -->
+    <div id="simpleView"></div>
+
+    <!-- PRO Mode View -->
+    <div id="proView" style="display: none;">
+    <!-- Stats Cards -->
+    <div class="stats-grid">
+      <div onclick="setFilter('safe')" data-stat-filter="safe" class="stat-card safe">
+        <div class="stat-top" style="color: #34d399;">
+          <span id="statSafeLabel">Безопасно отключить</span>
+          <span>🟢</span>
+        </div>
+        <div id="statSafe" class="stat-val">0</div>
+        <div id="statSafeSub" class="stat-sub">мусор, реклама и трекеры</div>
+      </div>
+
+      <div onclick="setFilter('caution')" data-stat-filter="caution" class="stat-card caution">
+        <div class="stat-top" style="color: #fbbf24;">
+          <span id="statCautionLabel">С осторожностью</span>
+          <span>🟡</span>
+        </div>
+        <div id="statCaution" class="stat-val">0</div>
+        <div id="statCautionSub" class="stat-sub">нужна замена аналогами</div>
+      </div>
+
+      <div onclick="setFilter('disabled')" data-stat-filter="disabled" class="stat-card disabled">
+        <div class="stat-top" style="color: #a5b4fc;">
+          <span id="statDisabledLabel">Отключено сейчас</span>
+          <span>🔌</span>
+        </div>
+        <div id="statDisabled" class="stat-val">0</div>
+        <div id="statDisabledSub" class="stat-sub">уже деактивировано</div>
+      </div>
+
+      <div onclick="setFilter('danger')" data-stat-filter="danger" class="stat-card danger">
+        <div class="stat-top" style="color: #f87171;">
+          <span id="statDangerLabel">Системные / Опасно</span>
+          <span>🔴</span>
+        </div>
+        <div id="statDanger" class="stat-val">0</div>
+        <div id="statDangerSub" class="stat-sub">ядро и связь, не трогать</div>
+      </div>
+    </div>
+
+    <!-- Controls Toolbar -->
+    <div class="toolbar">
+      <div class="toolbar-row">
+        <div class="search-box">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="searchInput" oninput="applyFilters()" placeholder="Поиск по названию (на русском), имени пакета или описанию..." class="search-input">
+          <button onclick="clearSearch()" id="clearSearchBtn" class="clear-search">✕</button>
+        </div>
+      </div>
+
+      <div class="filter-pills">
+        <span id="filterPrefix" style="color: var(--text-muted); margin-right: 4px;">Фильтр:</span>
+        <button onclick="setFilter('all')" data-filter="all" class="pill active"><span id="lblAll">Все</span> (<span id="countAll">0</span>)</button>
+        <button onclick="setFilter('safe')" data-filter="safe" class="pill"><span id="lblSafe">🟢 Безопасные</span> (<span id="countSafe">0</span>)</button>
+        <button onclick="setFilter('caution')" data-filter="caution" class="pill"><span id="lblCaution">🟡 С осторожностью</span> (<span id="countCaution">0</span>)</button>
+        <button onclick="setFilter('disabled')" data-filter="disabled" class="pill"><span id="lblDisabled">🔌 Отключенные</span> (<span id="countDisabled">0</span>)</button>
+        <button id="oemFilterBtn" onclick="setFilter('oem')" data-filter="oem" class="pill">📱 Фирменные (OEM)</button>
+        <button onclick="setFilter('google')" data-filter="google" class="pill">🔍 Google</button>
+        <button onclick="setFilter('deletable')" data-filter="deletable" class="pill"><span id="lblDeletable">🗑️ Удалить навсегда</span> (<span id="countDeletable">0</span>)</button>
+        <button onclick="setFilter('danger')" data-filter="danger" class="pill"><span id="lblDanger">🔴 Системные</span></button>
+
+        <label class="hide-disabled-toggle">
+          <input type="checkbox" id="hideDisabledCheckbox" onchange="toggleHideDisabled()">
+          <span id="lblHideDisabled">Не отображать отключённые сервисы</span>
+        </label>
+      </div>
+
+      <div class="selection-actions">
+        <button id="btnSelectAll" onclick="toggleSelectAllInFilter()" class="btn btn-secondary">Выбрать всё</button>
+        <button id="btnDeselectAll" onclick="deselectAll()" class="btn btn-secondary" disabled>Снять выбор</button>
+        <span id="shownCountText" style="font-size: 12px; color: var(--text-muted); margin-left: 4px;">Показано: 0</span>
+      </div>
+    </div>
+
+    <!-- Permanent Delete Banner -->
+    <div id="deletableBanner" class="banner-warning" style="margin: 0 0 14px; display: none;">
+      ⚠️ <span id="lblDeletableBanner">Показаны предустановленные OEM- и Google-приложения, которые можно удалить с телефона навсегда (pm uninstall). Восстановить их из бэкапа не получится.</span>
+    </div>
+
+    <!-- Packages Container -->
+    <div id="packagesContainer" class="packages-list">
+      <div style="text-align: center; color: var(--text-muted); padding: 40px 0;">
+        <div class="spinner"></div>
+        <p style="font-size: 13px;">Загрузка и сопоставление пакетов устройства...</p>
+      </div>
+    </div>
+    </div>
+  </main>
+
+  <!-- Floating Selection Bar -->
+  <div id="bottomBar" class="bottom-bar">
+    <div class="bottom-count" id="selectedCountBadge">0</div>
+    <div class="bottom-text">
+      <div><span id="lblSelectedCount">Выбрано пакетов:</span> <span id="selectedCountText">0</span></div>
+      <small id="lblReadyBatch">Готово к пакетному отключению</small>
+    </div>
+    <div style="display: flex; gap: 8px;">
+      <button id="btnBatchDisable" onclick="executeBatchAction('disable')" class="btn btn-danger">🚫 Отключить выбранные</button>
+      <button id="btnBatchEnable" onclick="executeBatchAction('enable')" class="btn btn-secondary" style="color: #34d399;">Восстановить</button>
+    </div>
+  </div>
+
+  <!-- Backups Modal -->
+  <div id="backupsModal" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span id="lblBackupsTitle">📂 История резервных копий</span>
+        <button onclick="closeBackupsModal()" class="modal-close">✕</button>
+      </div>
+      <p id="lblBackupsHint" style="font-size: 12px; color: var(--text-muted); line-height: 1.5;">
+        Резервные копии сохраняются автоматически перед любыми изменениями. Вы можете восстановить состояние устройства в один клик.
+      </p>
+      <div id="backupsList" style="display: flex; flex-direction: column; gap: 8px; max-height: 260px; overflow-y: auto;">
+        <!-- Динамический список бэкапов -->
+      </div>
+      <div style="display: flex; justify-content: flex-end; margin-top: 8px;">
+        <button id="btnCloseModal" onclick="closeBackupsModal()" class="btn btn-secondary">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Permanent Delete Confirmation Modal -->
+  <div id="confirmDeleteModal" class="modal-overlay">
+    <div class="modal-card" style="border-color: rgba(244,63,94,0.45);">
+      <div class="modal-header">
+        <span id="lblConfirmDeleteTitle" style="color: #fb7185;">⚠️ Удаление приложения навсегда</span>
+        <button onclick="closeConfirmDeleteModal()" class="modal-close">✕</button>
+      </div>
+      <div id="confirmDeletePkgTitle" style="font-size: 15px; font-weight: 700; color: #f1f5f9;"></div>
+      <div id="confirmDeletePkgId" class="simple-pkg-id"></div>
+      <p id="lblConfirmDeleteDesc" style="font-size: 13px; line-height: 1.5; background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.35); border-radius: 8px; padding: 10px 12px; color: #fcd34d;">
+        Приложение будет полностью удалено с устройства (pm uninstall). Восстановить его через «Отключённые» или из бэкапа будет невозможно — потребуется заново устанавливать APK вручную.
+      </p>
+      <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px;">
+        <button id="btnCancelDelete" onclick="closeConfirmDeleteModal()" class="btn btn-secondary">Отмена</button>
+        <button id="btnConfirmDelete" onclick="confirmPermanentDelete()" class="btn btn-danger">Да, удалить навсегда</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast">
+    <span id="toastIcon" style="font-size: 16px;">ℹ️</span>
+    <span id="toastMsg">Уведомление</span>
+  </div>
+
+  <script>
+    const I18N = {
+      ru: {
+        headerSubtitle: 'Безопасная очистка телефона с описаниями на русском',
+        btnBackup: '💾 Бэкап',
+        btnHistory: '📂 История',
+        btnRefresh: '🔄 Обновить',
+        warnPrefix: 'Внимание:',
+        warnBody: 'Уровень заряда телефона очень низок',
+        warnAdvice: 'Рекомендуем оставить телефон подключенным к питанию.',
+        statSafeLabel: 'Безопасно отключить',
+        statSafeSub: 'мусор, реклама и трекеры',
+        statCautionLabel: 'С осторожностью',
+        statCautionSub: 'нужна замена аналогами',
+        statDisabledLabel: 'Отключено сейчас',
+        statDisabledSub: 'уже деактивировано',
+        statDangerLabel: 'Системные / Опасно',
+        statDangerSub: 'ядро и связь, не трогать',
+        searchPlaceholder: 'Поиск по названию (на русском), имени пакета или описанию...',
+        btnDeselectAll: 'Снять выбор',
+        filterPrefix: 'Фильтр:',
+        lblAll: 'Все',
+        lblSafe: '🟢 Безопасные',
+        lblCaution: '🟡 С осторожностью',
+        lblDisabled: '🔌 Отключенные',
+        lblDanger: '🔴 Системные',
+        lblHideDisabled: 'Не отображать отключённые сервисы',
+        lblSelectedCount: 'Выбрано пакетов:',
+        lblReadyBatch: 'Готово к пакетному отключению',
+        btnBatchDisable: '🚫 Отключить выбранные',
+        btnBatchEnable: 'Восстановить',
+        lblBackupsTitle: '📂 История резервных копий',
+        lblBackupsHint: 'Резервные копии сохраняются автоматически перед любыми изменениями. Вы можете восстановить состояние устройства в один клик.',
+        btnCloseModal: 'Закрыть',
+        notConnected: 'Устройство не подключено',
+        emptyFiltered: 'Ничего не найдено по заданным условиям.',
+        badgeSafe: '🟢 Безопасно',
+        badgeCaution: '🟡 С осторожностью',
+        badgeUser: '👤 Пользовательское',
+        badgeDanger: '🔴 Опасно / Система',
+        statusDisabled: '🔌 Отключен',
+        statusActive: 'Активен',
+        btnEnable: 'Включить',
+        btnDisable: 'Отключить',
+        noDesc: 'Описание отсутствует.',
+        restoreBtn: 'Восстановить',
+        packagesWord: 'пакетов',
+      },
+      en: {
+        headerSubtitle: 'Safe Android debloating with bilingual descriptions',
+        btnBackup: '💾 Backup',
+        btnHistory: '📂 History',
+        btnRefresh: '🔄 Refresh',
+        warnPrefix: 'Warning:',
+        warnBody: 'Phone battery level is very low',
+        warnAdvice: 'Keep the phone plugged in during debloating.',
+        statSafeLabel: 'Safe to disable',
+        statSafeSub: 'bloatware, ads & trackers',
+        statCautionLabel: 'Use with caution',
+        statCautionSub: 'replacement may be needed',
+        statDisabledLabel: 'Currently disabled',
+        statDisabledSub: 'already deactivated',
+        statDangerLabel: 'System / Unsafe',
+        statDangerSub: 'core & radio, do not touch',
+        searchPlaceholder: 'Search by name, package ID, or description...',
+        btnDeselectAll: 'Clear selection',
+        filterPrefix: 'Filter:',
+        lblAll: 'All',
+        lblSafe: '🟢 Safe',
+        lblCaution: '🟡 Caution',
+        lblDisabled: '🔌 Disabled',
+        lblDanger: '🔴 System',
+        lblHideDisabled: 'Hide disabled services',
+        lblSelectedCount: 'Selected packages:',
+        lblReadyBatch: 'Ready for batch action',
+        btnBatchDisable: '🚫 Disable selected',
+        btnBatchEnable: 'Restore',
+        lblBackupsTitle: '📂 Backup History',
+        lblBackupsHint: 'Backups store a full snapshot of your apps. You can restore the previous state in one click.',
+        btnCloseModal: 'Close',
+        notConnected: 'Device not connected',
+        emptyFiltered: 'No packages match the selected filters.',
+        badgeSafe: '🟢 Safe',
+        badgeCaution: '🟡 Caution',
+        badgeUser: '👤 User app',
+        badgeDanger: '🔴 Unsafe / System',
+        statusDisabled: '🔌 Disabled',
+        statusActive: 'Active',
+        btnEnable: 'Enable',
+        btnDisable: 'Disable',
+        noDesc: 'No description available.',
+        restoreBtn: 'Restore',
+        packagesWord: 'packages',
+      }
+    };
+
+    let currentLang = localStorage.getItem('uad_lang') || 'ru';
+    let currentAppMode = localStorage.getItem('uad_app_mode') || 'simple';
+    let allPackages = [];
+    let lastFilteredPackages = [];
+    let selectedPackageIds = new Set();
+    let activeFilters = new Set(['safe']);
+    let hideDisabled = localStorage.getItem('uad_hide_disabled') !== '0';
+    let currentDeviceSerial = null;
+    let currentDeviceBrand = '';
+    let isDeviceConnected = false;
+
+    // Simple (Lite) mode state
+    let simpleStage = 'ready'; // 'ready' | 'running' | 'report'
+    const simpleCatChecked = { ads_trackers: true, promo_bloat: true, background_ai: true };
+    const simpleExcludedIds = new Set();
+    const simpleExpandedCats = new Set();
+    let simpleRunProgress = { total: 0, completed: 0, currentTitle: '', currentPkg: '' };
+    let simpleReport = { succeeded: [], failed: [], backupCreated: false, rolledBack: false, isRollingBack: false };
+    let showReportDetails = true;
+
+    const LITE_CATS = [
+      {
+        id: 'ads_trackers',
+        color: '#f59e0b',
+        ruTitle: 'Реклама, трекеры и телеметрия',
+        enTitle: 'Ads, Trackers & Telemetry',
+        ruDesc: 'Сбор статистики, рекламные идентификаторы, фоновые логгеры и трекеры.',
+        enDesc: 'Usage analytics, ad personalization frameworks, debug loggers, and trackers.'
+      },
+      {
+        id: 'promo_bloat',
+        color: '#10b981',
+        ruTitle: 'Навязанное промо и заглушки',
+        enTitle: 'Preinstalled Promo & Stubs',
+        ruDesc: 'Партнёрские установщики, промо-ленты, форумы и мастера после обновлений.',
+        enDesc: 'Partner auto-installers, lockscreen promo feeds, forums, and upgrade wizards.'
+      },
+      {
+        id: 'background_ai',
+        color: '#818cf8',
+        ruTitle: 'Фоновые сборщики и ассистенты',
+        enTitle: 'Background Collectors & Assistants',
+        ruDesc: 'Фоновый сбор контекста, генераторы подсказок и малополезные фоновые службы.',
+        enDesc: 'Background context harvesters, AI prompt helpers, and non-essential agents.'
+      }
+    ];
+
+    function t(key) {
+      return (I18N[currentLang] && I18N[currentLang][key]) || I18N.ru[key] || key;
+    }
+
+    function setAppMode(mode) {
+      currentAppMode = mode === 'pro' ? 'pro' : 'simple';
+      localStorage.setItem('uad_app_mode', currentAppMode);
+      applyModeVisibility();
+    }
+
+    function applyModeVisibility() {
+      document.getElementById('modeSimple').textContent = currentLang === 'en' ? 'Simple' : 'Обычный';
+      document.getElementById('modeSimple').classList.toggle('active', currentAppMode === 'simple');
+      document.getElementById('modePro').classList.toggle('active', currentAppMode === 'pro');
+      document.getElementById('simpleView').style.display = currentAppMode === 'simple' ? 'block' : 'none';
+      document.getElementById('proView').style.display = currentAppMode === 'pro' ? 'block' : 'none';
+      updateBottomBar();
+      if (currentAppMode === 'simple') {
+        renderSimpleView();
+      } else {
+        updateStats();
+        applyFilters();
+      }
+    }
+
+    function setLang(lang) {
+      currentLang = lang === 'en' ? 'en' : 'ru';
+      localStorage.setItem('uad_lang', currentLang);
+      document.documentElement.lang = currentLang;
+      applyTranslations();
+      applyModeVisibility();
+    }
+
+    function applyTranslations() {
+      document.getElementById('langRu').classList.toggle('active', currentLang === 'ru');
+      document.getElementById('langEn').classList.toggle('active', currentLang === 'en');
+      document.getElementById('modeSimple').textContent = currentLang === 'en' ? 'Simple' : 'Обычный';
+      const isEn = currentLang === 'en';
+      document.getElementById('lblDeletable').textContent = isEn ? '🗑️ Deletable' : '🗑️ Удалить навсегда';
+      document.getElementById('lblDeletableBanner').textContent = isEn
+        ? 'Showing OEM & Google preload apps that can be permanently uninstalled (pm uninstall). They cannot be restored from backups.'
+        : 'Показаны предустановленные OEM- и Google-приложения, которые можно удалить с телефона навсегда (pm uninstall). Восстановить их из бэкапа не получится.';
+      document.getElementById('lblConfirmDeleteTitle').textContent = isEn ? '⚠️ Permanent App Removal' : '⚠️ Удаление приложения навсегда';
+      document.getElementById('lblConfirmDeleteDesc').textContent = isEn
+        ? 'This app will be permanently uninstalled (pm uninstall). It cannot be restored via Disabled packages or backups — you will have to reinstall the APK manually.'
+        : 'Приложение будет полностью удалено с устройства (pm uninstall). Восстановить его через «Отключённые» или из бэкапа будет невозможно — потребуется заново устанавливать APK вручную.';
+      document.getElementById('btnCancelDelete').textContent = isEn ? 'Cancel' : 'Отмена';
+      document.getElementById('btnConfirmDelete').textContent = isEn ? 'Yes, delete forever' : 'Да, удалить навсегда';
+
+      const textIds = [
+        'headerSubtitle', 'btnBackup', 'btnHistory', 'btnRefresh',
+        'warnPrefix', 'warnBody', 'warnAdvice',
+        'statSafeLabel', 'statSafeSub', 'statCautionLabel', 'statCautionSub',
+        'statDisabledLabel', 'statDisabledSub', 'statDangerLabel', 'statDangerSub',
+        'btnDeselectAll', 'filterPrefix',
+        'lblAll', 'lblSafe', 'lblCaution', 'lblDisabled', 'lblDanger',
+        'lblHideDisabled', 'lblSelectedCount', 'lblReadyBatch',
+        'btnBatchDisable', 'btnBatchEnable', 'lblBackupsTitle', 'lblBackupsHint', 'btnCloseModal'
+      ];
+      textIds.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = t(id);
+      });
+      updateSelectionButtons();
+      document.getElementById('searchInput').placeholder = t('searchPlaceholder');
+      if (!isDeviceConnected) {
+        document.getElementById('deviceModel').textContent = t('notConnected');
+      }
+    }
+
+    function toggleHideDisabled() {
+      hideDisabled = document.getElementById('hideDisabledCheckbox').checked;
+      localStorage.setItem('uad_hide_disabled', hideDisabled ? '1' : '0');
+      if (hideDisabled && activeFilters.has('disabled')) {
+        activeFilters.delete('disabled');
+        syncFilterButtons();
+      }
+      updateStats();
+      applyFilters();
+    }
+
+    function syncFilterButtons() {
+      document.querySelectorAll('.pill').forEach(btn => {
+        const f = btn.getAttribute('data-filter');
+        const isActive = f === 'all' ? activeFilters.size === 0 : activeFilters.has(f);
+        btn.classList.toggle('active', isActive);
+      });
+      document.querySelectorAll('.stat-card[data-stat-filter]').forEach(card => {
+        const f = card.getAttribute('data-stat-filter');
+        card.classList.toggle('active', activeFilters.has(f));
+      });
+    }
+
+    async function init() {
+      document.getElementById('hideDisabledCheckbox').checked = hideDisabled;
+      syncFilterButtons();
+      applyTranslations();
+      applyModeVisibility();
+      await fetchDevice();
+      await fetchPackages(true);
+    }
+
+    async function fetchDevice() {
+      try {
+        const res = await fetch(`/api/device?t=${Date.now()}`);
+        const data = await res.json();
+        if (data.connected) {
+          isDeviceConnected = true;
+          document.getElementById('deviceModel').textContent = `${data.brand || data.manufacturer} ${data.model} (Android ${data.android})`;
+          document.getElementById('deviceBattery').textContent = `🔋 ${data.battery}`;
+          
+          const battVal = parseInt(data.battery);
+          if (!isNaN(battVal) && battVal < 20) {
+            document.getElementById('warnBatteryVal').textContent = data.battery;
+            document.getElementById('batteryWarning').style.display = 'block';
+          } else {
+            document.getElementById('batteryWarning').style.display = 'none';
+          }
+
+          currentDeviceBrand = (data.brand || data.manufacturer || '').toLowerCase();
+          const oemBtn = document.getElementById('oemFilterBtn');
+          if (oemBtn) {
+            if (currentDeviceBrand.includes('samsung')) {
+              oemBtn.textContent = '📱 Samsung / One UI';
+            } else if (currentDeviceBrand.includes('xiaomi') || currentDeviceBrand.includes('redmi') || currentDeviceBrand.includes('poco')) {
+              oemBtn.textContent = '📱 Xiaomi / HyperOS';
+            } else if (currentDeviceBrand.includes('oneplus') || currentDeviceBrand.includes('oppo') || currentDeviceBrand.includes('realme')) {
+              oemBtn.textContent = '📱 OnePlus / ColorOS';
+            } else {
+              oemBtn.textContent = `📱 ${data.brand || 'OEM'}`;
+            }
+          }
+
+          // Если телефон сменился — сбрасываем выбор и принудительно обновляем список
+          if (currentDeviceSerial && currentDeviceSerial !== data.serial) {
+            currentDeviceSerial = data.serial;
+            selectedPackageIds.clear();
+            showToast(
+              currentLang === 'en'
+                ? `Detected ${data.brand || ''} ${data.model}. Refreshing...`
+                : `Обнаружен ${data.brand || ''} ${data.model}! Обновление пакетов...`,
+              '📱'
+            );
+            await fetchPackages(true);
+            return;
+          }
+          currentDeviceSerial = data.serial;
+        } else {
+          isDeviceConnected = false;
+          document.getElementById('deviceModel').textContent = t('notConnected');
+          document.getElementById('deviceBattery').textContent = '🔋 --%';
+        }
+      } catch (err) {
+        console.error('Device fetch error:', err);
+      }
+    }
+
+    async function fetchPackages(force = false) {
+      try {
+        const url = force ? `/api/packages?refresh=1&t=${Date.now()}` : `/api/packages?t=${Date.now()}`;
+        const res = await fetch(url);
+        allPackages = await res.json();
+        updateStats();
+        applyFilters();
+        if (currentAppMode === 'simple') {
+          renderSimpleView();
+        }
+      } catch (err) {
+        const errHtml = `
+          <div style="padding: 24px; text-align: center; color: #f87171; background: rgba(244,63,94,0.1); border: 1px solid rgba(244,63,94,0.3); border-radius: 12px;">
+            ${currentLang === 'en' ? 'Failed to load packages. Make sure USB debugging is enabled.' : 'Ошибка загрузки пакетов. Убедитесь, что отладка по USB активна.'}
+          </div>
+        `;
+        document.getElementById('packagesContainer').innerHTML = errHtml;
+        if (currentAppMode === 'simple') {
+          document.getElementById('simpleView').innerHTML = errHtml;
+        }
+      }
+    }
+
+    function isSimplePkgSelected(p) {
+      return p.lite_category && simpleCatChecked[p.lite_category] && !simpleExcludedIds.has(p.id);
+    }
+
+    function toggleSimpleCat(catId, checked) {
+      simpleCatChecked[catId] = checked;
+      allPackages.forEach(p => {
+        if (p.lite_category === catId) {
+          simpleExcludedIds.delete(p.id);
+        }
+      });
+      renderSimpleView();
+    }
+
+    function toggleSimplePkg(pkgId, catId, checked) {
+      const catPkgs = allPackages.filter(p => p.status === 'enabled' && p.lite_category === catId);
+      if (checked) {
+        if (!simpleCatChecked[catId]) {
+          simpleCatChecked[catId] = true;
+          catPkgs.forEach(p => {
+            if (p.id !== pkgId) simpleExcludedIds.add(p.id);
+          });
+        }
+        simpleExcludedIds.delete(pkgId);
+      } else {
+        simpleExcludedIds.add(pkgId);
+        if (catPkgs.length > 0 && catPkgs.every(p => simpleExcludedIds.has(p.id))) {
+          simpleCatChecked[catId] = false;
+          catPkgs.forEach(p => simpleExcludedIds.delete(p.id));
+        }
+      }
+      renderSimpleView();
+    }
+
+    function toggleSimpleExpand(catId) {
+      if (simpleExpandedCats.has(catId)) simpleExpandedCats.delete(catId);
+      else simpleExpandedCats.add(catId);
+      renderSimpleView();
+    }
+
+    async function startSimpleCleanup() {
+      const queue = allPackages.filter(p => p.status === 'enabled' && isSimplePkgSelected(p));
+      if (queue.length === 0) return;
+
+      simpleStage = 'running';
+      simpleRunProgress = {
+        total: queue.length,
+        completed: 0,
+        currentTitle: currentLang === 'en' ? (queue[0].name_en || queue[0].id) : (queue[0].name_ru || queue[0].id),
+        currentPkg: queue[0].id
+      };
+      simpleReport = { succeeded: [], failed: [], backupCreated: false, rolledBack: false, isRollingBack: false };
+      showReportDetails = true;
+      renderSimpleView();
+
+      try {
+        const bRes = await fetch('/api/backup', { method: 'POST' });
+        const bData = await bRes.json();
+        simpleReport.backupCreated = Boolean(bData && bData.success);
+      } catch (_) {}
+
+      for (let i = 0; i < queue.length; i++) {
+        const pkg = queue[i];
+        const title = currentLang === 'en' ? (pkg.name_en || pkg.id) : (pkg.name_ru || pkg.id);
+        simpleRunProgress.currentTitle = title;
+        simpleRunProgress.currentPkg = pkg.id;
+        renderSimpleView();
+
+        try {
+          const res = await fetch('/api/action', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'disable', packages: [pkg.id], skip_refresh: true })
+          });
+          const data = await res.json();
+          const item = (data.results && data.results[0]) || { success: false, message: 'No result' };
+          if (item.success) {
+            simpleReport.succeeded.push({ id: pkg.id, title, cat: pkg.lite_category });
+          } else {
+            simpleReport.failed.push({ id: pkg.id, title, err: item.message || 'ADB error' });
+          }
+        } catch (err) {
+          simpleReport.failed.push({ id: pkg.id, title, err: String(err) });
+        }
+        simpleRunProgress.completed = i + 1;
+        renderSimpleView();
+      }
+
+      await fetchPackages(true);
+      simpleStage = 'report';
+      renderSimpleView();
+    }
+
+    async function rollbackSimpleCleanup() {
+      if (simpleReport.rolledBack || simpleReport.isRollingBack || simpleReport.succeeded.length === 0) return;
+      simpleReport.isRollingBack = true;
+      renderSimpleView();
+      try {
+        const ids = simpleReport.succeeded.map(item => item.id);
+        await fetch('/api/action', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'enable', packages: ids })
+        });
+        simpleReport.rolledBack = true;
+      } catch (_) {
+        showToast(currentLang === 'en' ? 'Rollback error' : 'Ошибка при откате', '❌');
+      }
+      simpleReport.isRollingBack = false;
+      await fetchPackages(true);
+      renderSimpleView();
+    }
+
+    function resetSimpleStage() {
+      simpleStage = 'ready';
+      renderSimpleView();
+    }
+
+    function toggleReportDetails() {
+      showReportDetails = !showReportDetails;
+      renderSimpleView();
+    }
+
+    function renderSimpleView() {
+      const root = document.getElementById('simpleView');
+      if (!root) return;
+      const isEn = currentLang === 'en';
+
+      if (allPackages.length === 0) {
+        root.innerHTML = `<div style="text-align:center;color:var(--text-muted);padding:40px 0;"><div class="spinner"></div><p style="font-size:13px;">${isEn ? 'Loading device packages...' : 'Загрузка и сопоставление пакетов устройства...'}</p></div>`;
+        return;
+      }
+
+      if (simpleStage === 'running') {
+        const pct = simpleRunProgress.total > 0 ? Math.round((simpleRunProgress.completed / simpleRunProgress.total) * 100) : 0;
+        root.innerHTML = `
+          <div class="progress-card">
+            <div style="font-size:20px;font-weight:700;">${isEn ? 'Safely disabling services...' : 'Выполняется безопасное отключение...'}</div>
+            <div style="font-size:14px;color:var(--text-muted);">${isEn ? `Processed: ${simpleRunProgress.completed} of ${simpleRunProgress.total}` : `Обработано: ${simpleRunProgress.completed} из ${simpleRunProgress.total}`}</div>
+            <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+            <div style="background:#090d16;border:1px solid var(--card-border);border-radius:8px;padding:12px;">
+              <div style="font-size:14px;font-weight:600;">${escapeHtml(simpleRunProgress.currentTitle)}</div>
+              <div class="simple-pkg-id">${escapeHtml(simpleRunProgress.currentPkg)}</div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (simpleStage === 'report') {
+        const title = simpleReport.rolledBack
+          ? (isEn ? 'Changes rolled back' : 'Изменения отменены')
+          : (isEn ? 'Cleanup Report' : 'Отчёт об очистке');
+        const subtitle = simpleReport.rolledBack
+          ? (isEn ? 'All disabled services from this run were re-enabled.' : 'Все отключённые в этом сеансе службы были снова включены.')
+          : (isEn
+              ? `Safely disabled ${simpleReport.succeeded.length} services. ${simpleReport.backupCreated ? 'Backup snapshot saved.' : ''}`
+              : `Безопасно отключено служб: ${simpleReport.succeeded.length}. ${simpleReport.backupCreated ? 'Резервная копия состояния сохранена.' : ''}`);
+
+        const rowsHtml = simpleReport.succeeded.map(item => {
+          const catObj = LITE_CATS.find(c => c.id === item.cat);
+          const catLabel = catObj ? (isEn ? catObj.enTitle : catObj.ruTitle) : '';
+          return `
+            <div class="simple-pkg-item" style="cursor:default;background:#090d16;border:1px solid var(--card-border);padding:8px 12px;">
+              <div style="display:flex;align-items:center;gap:10px;">
+                <span style="color:#34d399;font-weight:700;">✓</span>
+                <div>
+                  <div style="font-weight:600;color:#f1f5f9;">${escapeHtml(item.title)} <span class="badge badge-cat" style="margin-left:6px;">${escapeHtml(catLabel)}</span></div>
+                  <div class="simple-pkg-id">${escapeHtml(item.id)}</div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        root.innerHTML = `
+          <div class="simple-wrap">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+              <div>
+                <h2 style="font-size:22px;font-weight:700;">${title}</h2>
+                <p style="font-size:13px;color:var(--text-muted);margin-top:4px;">${subtitle}</p>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button onclick="toggleReportDetails()" class="btn btn-secondary">${showReportDetails ? (isEn ? 'Hide details ▲' : 'Скрыть детали ▲') : (isEn ? 'Show disabled ▼' : 'Показать что отключено ▼')}</button>
+                <button onclick="rollbackSimpleCleanup()" class="btn btn-secondary" ${simpleReport.rolledBack || simpleReport.isRollingBack || simpleReport.succeeded.length === 0 ? 'disabled style="opacity:0.5;cursor:not-allowed;"' : ''}>
+                  ${simpleReport.isRollingBack ? (isEn ? 'Rolling back...' : 'Возвращаю...') : simpleReport.rolledBack ? (isEn ? 'Rolled back' : 'Возвращено') : (isEn ? 'Rollback changes' : 'Вернуть всё как было')}
+                </button>
+              </div>
+            </div>
+
+            <div class="report-grid">
+              <div class="report-stat">
+                <div style="font-size:12px;color:var(--text-muted);">${isEn ? 'Disabled' : 'Отключено служб'}</div>
+                <div style="font-size:24px;font-weight:700;color:#34d399;">${simpleReport.succeeded.length}</div>
+              </div>
+              <div class="report-stat">
+                <div style="font-size:12px;color:var(--text-muted);">${isEn ? 'Skipped / errors' : 'Пропущено / ошибки'}</div>
+                <div style="font-size:24px;font-weight:700;color:#fbbf24;">${simpleReport.failed.length}</div>
+              </div>
+              <div class="report-stat">
+                <div style="font-size:12px;color:var(--text-muted);">${isEn ? 'Backup snapshot' : 'Резервная копия'}</div>
+                <div style="font-size:18px;font-weight:700;color:#818cf8;margin-top:4px;">${simpleReport.backupCreated ? (isEn ? 'Saved' : 'Сохранена') : (isEn ? 'Skipped' : 'Не создана')}</div>
+              </div>
+            </div>
+
+            ${showReportDetails && simpleReport.succeeded.length > 0 ? `<div class="simple-card"><div class="simple-pkg-list" style="max-height:340px;">${rowsHtml}</div></div>` : ''}
+
+            ${simpleReport.failed.length > 0 ? `
+              <div class="simple-card" style="border-color:rgba(245,158,11,0.4);background:rgba(245,158,11,0.08);">
+                <div style="font-size:13px;font-weight:600;color:#fcd34d;">${isEn ? 'Could not disable (firmware protected):' : 'Не удалось отключить (защищено прошивкой):'}</div>
+                ${simpleReport.failed.map(f => `<div style="font-size:12px;color:#fda4af;">• ${escapeHtml(f.title)}: ${escapeHtml(f.err)}</div>`).join('')}
+              </div>
+            ` : ''}
+
+            <div class="pro-invite">
+              <div style="flex:1;min-width:260px;">
+                <div style="font-size:17px;font-weight:700;">${isEn ? 'Want deeper control over your phone?' : 'Нужна более тонкая настройка?'}</div>
+                <div style="font-size:13px;color:var(--text-muted);margin-top:4px;">${isEn ? `Switch to PRO Mode to inspect all ${allPackages.length} packages, manufacturer filters, search, and manual controls.` : `Откройте PRO-режим: полный каталог из ${allPackages.length} служб устройства, фильтры по производителю, поиск и ручное управление.`}</div>
+              </div>
+              <div style="display:flex;gap:8px;">
+                <button onclick="resetSimpleStage()" class="btn btn-secondary">${isEn ? 'Scan again' : 'Заново'}</button>
+                <button onclick="setAppMode('pro')" class="btn btn-primary">${isEn ? 'Open PRO Mode →' : 'Открыть PRO-режим →'}</button>
+              </div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      // Ready stage
+      let totalActive = 0;
+      let totalAlreadyDisabled = 0;
+      let selectedCount = 0;
+
+      const cardsHtml = LITE_CATS.map(cat => {
+        const catItems = allPackages.filter(p => p.lite_category === cat.id);
+        const activeItems = catItems.filter(p => p.status === 'enabled');
+        totalActive += activeItems.length;
+        totalAlreadyDisabled += (catItems.length - activeItems.length);
+
+        const selInCat = activeItems.filter(p => isSimplePkgSelected(p)).length;
+        selectedCount += selInCat;
+
+        const badgeText = isEn
+          ? (selInCat === activeItems.length ? `Active: ${activeItems.length}` : `Selected: ${selInCat} of ${activeItems.length}`)
+          : (selInCat === activeItems.length ? `Активных: ${activeItems.length}` : `Выбрано: ${selInCat} из ${activeItems.length}`);
+
+        const isExp = simpleExpandedCats.has(cat.id);
+        const pkgListHtml = isExp && activeItems.length > 0 ? `
+          <div class="simple-pkg-list">
+            ${activeItems.map(p => {
+              const checked = isSimplePkgSelected(p);
+              const title = isEn ? (p.name_en || p.id) : (p.name_ru || p.id);
+              return `
+                <label class="simple-pkg-item">
+                  <span class="simple-pkg-left">
+                    <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleSimplePkg('${p.id}', '${cat.id}', this.checked)">
+                    <span>${escapeHtml(title)}</span>
+                  </span>
+                  <span class="simple-pkg-id">${escapeHtml(p.id)}</span>
+                </label>
+              `;
+            }).join('')}
+          </div>
+        ` : '';
+
+        return `
+          <div class="simple-card">
+            <div class="simple-card-head">
+              <label class="simple-cat-check">
+                <input type="checkbox" ${simpleCatChecked[cat.id] ? 'checked' : ''} onchange="toggleSimpleCat('${cat.id}', this.checked)">
+                <span>${isEn ? cat.enTitle : cat.ruTitle}</span>
+              </label>
+              <span style="flex:1;"></span>
+              <span class="badge" style="color:${cat.color};background:rgba(148,163,184,0.1);border:1px solid ${cat.color}44;">${badgeText}</span>
+              ${activeItems.length > 0 ? `<button onclick="toggleSimpleExpand('${cat.id}')" class="pill ${isExp ? 'active' : ''}">${isExp ? (isEn ? 'Collapse list ▲' : 'Свернуть список ▲') : (isEn ? 'Edit list ▼' : 'Редактировать список ▼')}</button>` : ''}
+            </div>
+            <div style="font-size:13px;color:var(--text-muted);">${isEn ? cat.enDesc : cat.ruDesc}</div>
+            ${pkgListHtml}
+          </div>
+        `;
+      }).join('');
+
+      const footerHtml = totalActive === 0 ? `
+        <div class="simple-action-box">
+          <div>
+            <div style="font-size:16px;font-weight:700;color:#34d399;">${isEn ? 'Your phone is already clean!' : 'Смартфон уже очищен!'}</div>
+            <div style="font-size:13px;color:var(--text-muted);margin-top:4px;">${isEn ? `All ${totalAlreadyDisabled} known ad & telemetry services in the lite profile are already disabled.` : `Все ${totalAlreadyDisabled} известных рекламных и телеметрических служб из лайтового профиля уже отключены.`}</div>
+          </div>
+          <button onclick="setAppMode('pro')" class="btn btn-primary">${isEn ? 'Open PRO Mode →' : 'Открыть PRO-режим →'}</button>
+        </div>
+      ` : `
+        <div class="simple-action-box">
+          <div>
+            <div style="font-size:15px;font-weight:700;">${isEn ? 'Ready to clean up' : 'Всё готово к очистке'}</div>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:3px;">${isEn ? 'Safe Disable mode + automatic backup snapshot before starting' : 'Режим безопасного отключения + автоматический бэкап перед стартом'}</div>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button onclick="setAppMode('pro')" class="btn btn-secondary">${isEn ? 'PRO Mode' : 'PRO-режим'}</button>
+            <button onclick="startSimpleCleanup()" class="btn btn-primary" style="background:#10b981;" ${selectedCount === 0 ? 'disabled style="opacity:0.5;cursor:not-allowed;"' : ''}>
+              ${isEn ? `Safely disable (${selectedCount})` : `Безопасно отключить (${selectedCount})`}
+            </button>
+          </div>
+        </div>
+      `;
+
+      root.innerHTML = `
+        <div class="simple-wrap">
+          <div>
+            <span class="simple-badge">${isEn ? 'SIMPLE MODE' : 'ОБЫЧНЫЙ РЕЖИМ'}</span>
+            <h2 style="font-size:22px;font-weight:700;margin-top:8px;">${isEn ? 'Disable Ads, Telemetry & Unwanted Background Services' : 'Отключение рекламы, телеметрии и лишнего фонового софта'}</h2>
+            <p style="font-size:13px;color:var(--text-muted);margin-top:4px;">${isEn ? 'Only the safest curated list is selected. Calls, messaging, camera, banking apps, and fonts stay untouched.' : 'Подобран только самый безопасный список. Звонки, мессенджеры, камера, банковские приложения и шрифты не затрагиваются.'}</p>
+          </div>
+          ${cardsHtml}
+          ${footerHtml}
+        </div>
+      `;
+    }
+
+    function updateStats() {
+      let safe = 0, caution = 0, disabled = 0, danger = 0, deletable = 0;
+      let visAll = 0, visSafe = 0, visCaution = 0;
+
+      allPackages.forEach(p => {
+        const isDis = p.status !== 'enabled';
+        if (isDis) disabled++;
+        if (p.can_delete_permanently) deletable++;
+        if (p.risk === 'safe' && !isDis) safe++;
+        else if (p.risk === 'caution' && !isDis) caution++;
+        else if (p.risk === 'danger') danger++;
+
+        if (!hideDisabled || !isDis) {
+          visAll++;
+          if (p.risk === 'safe') visSafe++;
+          else if (p.risk === 'caution') visCaution++;
+        }
+      });
+
+      document.getElementById('statSafe').textContent = safe;
+      document.getElementById('statCaution').textContent = caution;
+      document.getElementById('statDisabled').textContent = disabled;
+      document.getElementById('statDanger').textContent = danger;
+
+      document.getElementById('countAll').textContent = visAll;
+      document.getElementById('countSafe').textContent = visSafe;
+      document.getElementById('countCaution').textContent = visCaution;
+      document.getElementById('countDisabled').textContent = disabled;
+      document.getElementById('countDeletable').textContent = deletable;
+    }
+
+    function setFilter(filter) {
+      if (filter === 'all') {
+        activeFilters.clear();
+      } else if (activeFilters.has(filter)) {
+        activeFilters.delete(filter);
+      } else {
+        activeFilters.add(filter);
+        // Если пользователь явно выбрал фильтр "Отключённые", снимаем галочку скрытия
+        if (filter === 'disabled' && hideDisabled) {
+          hideDisabled = false;
+          document.getElementById('hideDisabledCheckbox').checked = false;
+          localStorage.setItem('uad_hide_disabled', '0');
+          updateStats();
+        }
+      }
+      syncFilterButtons();
+      applyFilters();
+    }
+
+    function clearSearch() {
+      document.getElementById('searchInput').value = '';
+      document.getElementById('clearSearchBtn').style.display = 'none';
+      applyFilters();
+    }
+
+    function applyFilters() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      document.getElementById('clearSearchBtn').style.display = q ? 'block' : 'none';
+      const delBanner = document.getElementById('deletableBanner');
+      if (delBanner) {
+        delBanner.style.display = activeFilters.has('deletable') ? 'block' : 'none';
+      }
+
+      const hasRiskFilter = activeFilters.has('safe') || activeFilters.has('caution') || activeFilters.has('danger');
+      const hasSourceFilter = activeFilters.has('oem') || activeFilters.has('google');
+      const onlyDisabled = activeFilters.has('disabled');
+      const onlyDeletable = activeFilters.has('deletable');
+
+      const filtered = allPackages.filter(p => {
+        const isDis = p.status !== 'enabled';
+        if (hideDisabled && !onlyDisabled && !onlyDeletable && isDis) {
+          return false;
+        }
+
+        if (q) {
+          const matchName = (p.name_ru || '').toLowerCase().includes(q) || (p.name_en || '').toLowerCase().includes(q);
+          const matchId = (p.id || '').toLowerCase().includes(q);
+          const matchDesc = (p.desc_ru || '').toLowerCase().includes(q) || (p.desc_en || '').toLowerCase().includes(q);
+          if (!matchName && !matchId && !matchDesc) return false;
+        }
+
+        const matchesRisk = !hasRiskFilter
+          || (activeFilters.has('safe') && p.risk === 'safe')
+          || (activeFilters.has('caution') && p.risk === 'caution')
+          || (activeFilters.has('danger') && p.risk === 'danger');
+
+        const matchesSource = !hasSourceFilter
+          || (activeFilters.has('oem') && p.uad_list === 'Oem')
+          || (activeFilters.has('google') && p.uad_list === 'Google');
+
+        const matchesDisabled = !onlyDisabled || isDis;
+        const matchesDeletable = !onlyDeletable || Boolean(p.can_delete_permanently);
+
+        return matchesRisk && matchesSource && matchesDisabled && matchesDeletable;
+      });
+
+      lastFilteredPackages = filtered;
+      updateSelectionButtons();
+      renderPackages(filtered);
+    }
+
+    function renderPackages(list) {
+      const container = document.getElementById('packagesContainer');
+      if (list.length === 0) {
+        container.innerHTML = `
+          <div style="padding: 40px; text-align: center; color: var(--text-muted); background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px;">
+            ${t('emptyFiltered')}
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = list.map(p => {
+        const isChecked = selectedPackageIds.has(p.id);
+        const isDisabled = p.status !== 'enabled';
+
+        let riskBadge = '';
+        if (p.risk === 'safe') {
+          riskBadge = `<span class="badge badge-safe">${t('badgeSafe')}</span>`;
+        } else if (p.risk === 'caution') {
+          riskBadge = `<span class="badge badge-caution">${t('badgeCaution')}</span>`;
+        } else if (p.risk === 'user') {
+          riskBadge = `<span class="badge badge-user">${t('badgeUser')}</span>`;
+        } else {
+          riskBadge = `<span class="badge badge-danger">${t('badgeDanger')}</span>`;
+        }
+
+        const statusBadge = isDisabled 
+          ? `<span class="badge badge-status-off">${t('statusDisabled')}</span>`
+          : `<span class="badge badge-cat">${t('statusActive')}</span>`;
+
+        const titleText = currentLang === 'en' ? (p.name_en || p.id) : (p.name_ru || p.id);
+        const descText = currentLang === 'en' ? (p.desc_en || t('noDesc')) : (p.desc_ru || t('noDesc'));
+        const impactText = currentLang === 'en' ? (p.impact_en || '') : (p.impact || '');
+        const catText = currentLang === 'en' ? (p.category_en || 'System') : (p.category || 'Система');
+
+        return `
+          <div class="pkg-card ${isDisabled ? 'disabled' : ''} ${isChecked ? 'selected' : ''}">
+            <input type="checkbox" onchange="toggleSelect('${p.id}')" ${isChecked ? 'checked' : ''} class="pkg-checkbox">
+            
+            <div class="pkg-body">
+              <div class="pkg-header">
+                <span class="pkg-title">${escapeHtml(titleText)}</span>
+                ${riskBadge}
+                ${statusBadge}
+                <span class="badge badge-cat">${escapeHtml(catText)}</span>
+              </div>
+
+              <div class="pkg-id">${p.id}</div>
+              <div class="pkg-desc">${escapeHtml(descText)}</div>
+
+              ${impactText ? `
+                <div class="pkg-impact">
+                  <span>💡</span>
+                  <span>${escapeHtml(impactText)}</span>
+                </div>
+              ` : ''}
+            </div>
+
+            <div class="pkg-action">
+              ${activeFilters.has('deletable') && p.can_delete_permanently ? `
+                <button onclick="openConfirmDeleteModal('${p.id}')" class="btn-sm btn-off">${currentLang === 'en' ? 'Delete forever' : 'Удалить навсегда'}</button>
+              ` : (isDisabled ? `
+                <button onclick="singleAction('enable', '${p.id}')" class="btn-sm btn-on">${t('btnEnable')}</button>
+              ` : `
+                <button onclick="singleAction('disable', '${p.id}')" class="btn-sm btn-off">${t('btnDisable')}</button>
+              `)}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleSelect(id) {
+      if (selectedPackageIds.has(id)) {
+        selectedPackageIds.delete(id);
+      } else {
+        selectedPackageIds.add(id);
+      }
+      updateBottomBar();
+      applyFilters();
+    }
+
+    function updateSelectionButtons() {
+      const btnAll = document.getElementById('btnSelectAll');
+      const btnClear = document.getElementById('btnDeselectAll');
+      if (!btnAll || !btnClear) return;
+
+      const totalInFilter = lastFilteredPackages.length;
+      const selectedInFilter = lastFilteredPackages.filter(p => selectedPackageIds.has(p.id)).length;
+      const allSelected = totalInFilter > 0 && selectedInFilter === totalInFilter;
+
+      btnAll.disabled = totalInFilter === 0;
+      btnAll.classList.toggle('active-selection', allSelected);
+      btnAll.textContent = allSelected
+        ? (currentLang === 'en' ? `Selected: ${selectedInFilter}` : `Выбрано: ${selectedInFilter}`)
+        : (currentLang === 'en' ? 'Select all' : 'Выбрать всё');
+
+      btnClear.disabled = selectedPackageIds.size === 0;
+      btnClear.textContent = t('btnDeselectAll');
+
+      const shownEl = document.getElementById('shownCountText');
+      if (shownEl) {
+        shownEl.textContent = `${currentLang === 'en' ? 'Shown' : 'Показано'}: ${totalInFilter}`;
+      }
+    }
+
+    function toggleSelectAllInFilter() {
+      if (lastFilteredPackages.length === 0) return;
+      const allSelected = lastFilteredPackages.every(p => selectedPackageIds.has(p.id));
+      if (allSelected) {
+        lastFilteredPackages.forEach(p => selectedPackageIds.delete(p.id));
+      } else {
+        lastFilteredPackages.forEach(p => selectedPackageIds.add(p.id));
+      }
+      updateBottomBar();
+      applyFilters();
+    }
+
+    function deselectAll() {
+      selectedPackageIds.clear();
+      updateBottomBar();
+      applyFilters();
+    }
+
+    function updateBottomBar() {
+      const count = selectedPackageIds.size;
+      const bar = document.getElementById('bottomBar');
+      if (count > 0 && currentAppMode === 'pro') {
+        document.getElementById('selectedCountBadge').textContent = count;
+        document.getElementById('selectedCountText').textContent = count;
+        bar.classList.add('show');
+      } else {
+        bar.classList.remove('show');
+      }
+    }
+
+    let pendingDeletePkgId = null;
+
+    function openConfirmDeleteModal(pkgId) {
+      pendingDeletePkgId = pkgId;
+      const pkg = allPackages.find(p => p.id === pkgId);
+      const title = pkg ? (currentLang === 'en' ? (pkg.name_en || pkg.id) : (pkg.name_ru || pkg.id)) : pkgId;
+      document.getElementById('confirmDeletePkgTitle').textContent = title;
+      document.getElementById('confirmDeletePkgId').textContent = pkgId;
+      document.getElementById('confirmDeleteModal').style.display = 'flex';
+    }
+
+    function closeConfirmDeleteModal() {
+      pendingDeletePkgId = null;
+      document.getElementById('confirmDeleteModal').style.display = 'none';
+    }
+
+    async function confirmPermanentDelete() {
+      const pkgId = pendingDeletePkgId;
+      closeConfirmDeleteModal();
+      if (!pkgId) return;
+      showToast(currentLang === 'en' ? 'Uninstalling permanently...' : 'Удаление приложения навсегда...', '⏳');
+      try {
+        const res = await fetch('/api/action', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'uninstall_permanent', packages: [pkgId] })
+        });
+        const data = await res.json();
+        const item = data.results && data.results[0];
+        if (item && item.success) {
+          showToast(currentLang === 'en' ? 'Permanently uninstalled' : 'Удалено навсегда', '✅');
+        } else {
+          showToast((item && item.message) || 'Error', '❌');
+        }
+        await fetchPackages(true);
+      } catch (err) {
+        showToast(currentLang === 'en' ? 'Network error' : 'Сетевая ошибка', '❌');
+      }
+    }
+
+    async function singleAction(action, pkgId) {
+      if (action === 'disable' && !confirm(`Вы действительно хотите отключить ${pkgId}?`)) {
+        return;
+      }
+      showToast('Выполнение операции...', '⏳');
+      try {
+        const res = await fetch('/api/action', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action, packages: [pkgId] })
+        });
+        const data = await res.json();
+        const item = data.results[0];
+        if (item.success) {
+          showToast(item.message || 'Успешно!', '✅');
+        } else {
+          showToast(item.message || 'Ошибка выполнения', '❌');
+        }
+        await fetchPackages();
+      } catch (err) {
+        showToast('Сетевая ошибка при запросе', '❌');
+      }
+    }
+
+    async function executeBatchAction(action) {
+      const list = Array.from(selectedPackageIds);
+      if (list.length === 0) return;
+
+      const actText = action === 'disable' ? 'отключить' : 'восстановить';
+      if (!confirm(`Вы собираетесь ${actText} ${list.length} пакетов. Продолжить?`)) {
+        return;
+      }
+
+      showToast(`Обработка ${list.length} пакетов...`, '⏳');
+      try {
+        const res = await fetch('/api/action', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action, packages: list })
+        });
+        const data = await res.json();
+        const successCount = data.results.filter(r => r.success).length;
+        showToast(`Готово: успешно ${successCount} из ${list.length}`, '✅');
+        deselectAll();
+        await fetchPackages();
+      } catch (err) {
+        showToast('Ошибка при пакетном выполнении', '❌');
+      }
+    }
+
+    async function createBackup() {
+      showToast('Создание резервной копии...', '💾');
+      try {
+        const res = await fetch('/api/backup', { method: 'POST' });
+        const data = await res.json();
+        if (data.success) {
+          showToast(`Бэкап сохранен: ${data.filename}`, '✅');
+        }
+      } catch (err) {
+        showToast('Ошибка создания бэкапа', '❌');
+      }
+    }
+
+    async function openBackupsModal() {
+      const modal = document.getElementById('backupsModal');
+      const list = document.getElementById('backupsList');
+      modal.style.display = 'flex';
+      list.innerHTML = '<div style="font-size: 12px; color: var(--text-muted); text-align: center; padding: 20px 0;">Загрузка истории...</div>';
+
+      try {
+        const res = await fetch('/api/backups');
+        const files = await res.json();
+        if (files.length === 0) {
+          list.innerHTML = '<div style="font-size: 12px; color: var(--text-muted); text-align: center; padding: 20px 0;">Бэкапов пока нет. Нажмите "Бэкап" в шапке, чтобы создать.</div>';
+          return;
+        }
+
+        list.innerHTML = files.map(f => `
+          <div style="display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: #0b1120; border: 1px solid #1f293d; border-radius: 8px; font-size: 12px;">
+            <div>
+              <div style="font-weight: 700; color: #fff;">${f.timestamp}</div>
+              <div style="font-size: 11px; color: var(--text-muted);">${f.filename} • ${f.total_packages} пакетов</div>
+            </div>
+            <button onclick="restoreBackup('${f.filename}')" class="btn btn-primary" style="padding: 4px 10px; font-size: 11px;">
+              Восстановить
+            </button>
+          </div>
+        `).join('');
+      } catch (err) {
+        list.innerHTML = '<div style="font-size: 12px; color: #f87171; text-align: center;">Ошибка загрузки бэкапов.</div>';
+      }
+    }
+
+    function closeBackupsModal() {
+      document.getElementById('backupsModal').style.display = 'none';
+    }
+
+    async function restoreBackup(filename) {
+      if (!confirm(`Восстановить все состояния пакетов из файла ${filename}?`)) return;
+      showToast('Восстановление пакетов из бэкапа...', '⏳');
+      try {
+        const res = await fetch('/api/restore_backup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ filename })
+        });
+        const data = await res.json();
+        if (data.success) {
+          showToast(`Восстановлено ${data.restored_count} пакетов!`, '✅');
+          closeBackupsModal();
+          await fetchPackages();
+        }
+      } catch (err) {
+        showToast('Ошибка восстановления', '❌');
+      }
+    }
+
+    async function refreshData() {
+      showToast('Обновление данных с телефона...', '🔄');
+      await fetchDevice();
+      await fetchPackages(true);
+      showToast('Данные актуализированы', '✅');
+    }
+
+    function showToast(msg, icon = 'ℹ️') {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMsg').textContent = msg;
+      document.getElementById('toastIcon').textContent = icon;
+      toast.classList.add('show');
+      setTimeout(() => {
+        toast.classList.remove('show');
+      }, 4000);
+    }
+
+    function escapeHtml(text) {
+      if (!text) return '';
+      return text.replace(/[&<>"']/g, function(m) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m];
+      });
+    }
+
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
+  </script>
+</body>
+</html>

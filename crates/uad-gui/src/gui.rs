@@ -1,4 +1,4 @@
-#[cfg(feature = "img")]
+use crate::i18n::Lang;
 use crate::theme::OS_COLOR_SCHEME;
 use crate::theme::Theme;
 use crate::theme::string_to_theme;
@@ -6,7 +6,9 @@ use crate::views::about::{About as AboutView, Message as AboutMessage};
 use crate::views::list::{
     List as AppsView, LoadingState as ListLoadingState, Message as AppsMessage,
 };
-use crate::views::settings::{Message as SettingsMessage, Settings as SettingsView};
+use crate::views::onboarding::{Message as OnboardingMessage, Onboarding as OnboardingView};
+use crate::views::settings::{AppMode, Message as SettingsMessage, Settings as SettingsView};
+use crate::views::simple::{Message as SimpleMessage, Simple as SimpleView};
 use crate::widgets::navigation_menu::nav_menu;
 use iced::font;
 use iced::widget::column;
@@ -32,12 +34,11 @@ use uad_core::utils::NAME;
 #[cfg(feature = "self-update")]
 use uad_core::update::{BIN_NAME, download_update_to_temp_file, remove_file};
 
-/// must match the basename of the desktop file in `resources/linux`.
-const APP_ID: &str =
-    "io.github.universal_debloater_alliance.universal-android-debloater-next-generation";
+/// Application identifier (must remain valid across Linux/macOS/Windows desktops).
+const APP_ID: &str = "io.github.android-debloat-studio";
 
-#[derive(Default, Debug, Clone)]
-enum View {
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum View {
     #[default]
     List,
     About,
@@ -54,8 +55,10 @@ pub struct UpdateState {
 pub struct UadGui {
     view: View,
     apps_view: AppsView,
+    simple_view: SimpleView,
     about_view: AboutView,
     settings_view: SettingsView,
+    onboarding: OnboardingView,
     devices_list: Vec<Phone>,
     /// index of `devices_list`
     selected_device: Option<Phone>,
@@ -70,10 +73,15 @@ pub enum Message {
     AboutPressed,
     SettingsPressed,
     AppsPress,
+    OpenOnboarding,
+    SetLang(Lang),
+    SetAppMode(AppMode),
     DeviceSelected(Phone),
     AboutAction(AboutMessage),
     AppsAction(AppsMessage),
+    SimpleAction(SimpleMessage),
     SettingsAction(SettingsMessage),
+    OnboardingAction(OnboardingMessage),
     RefreshButtonPressed,
     RebootButtonPressed,
     LoadDevices(Vec<Phone>),
@@ -98,8 +106,14 @@ impl UadGui {
     }
 
     fn new() -> (Self, Task<Message>) {
+        let settings_view = SettingsView::default();
+        let onboarding = OnboardingView::from_completed(settings_view.general.onboarding_completed);
         (
-            Self::default(),
+            Self {
+                settings_view,
+                onboarding,
+                ..Self::default()
+            },
             Task::batch([
                 // Used in crate::widgets::navigation_menu::ICONS. Name is `icomoon`.
                 font::load(include_bytes!("../../../resources/assets/icons.ttf").as_slice())
@@ -202,18 +216,38 @@ impl UadGui {
                 self.view = View::Settings;
                 Task::none()
             }
+            Message::SetLang(lang) => {
+                self.settings_view.set_language(lang);
+                Task::none()
+            }
+            Message::SetAppMode(mode) => {
+                self.settings_view.set_app_mode(mode);
+                self.view = View::List;
+                Task::none()
+            }
+            Message::OpenOnboarding => {
+                self.onboarding.open();
+                Task::none()
+            }
+            Message::OnboardingAction(msg) => {
+                if let OnboardingMessage::SetLang(lang) = msg {
+                    self.settings_view.set_language(lang);
+                } else if self.onboarding.update(&msg) == Some(true) {
+                    self.settings_view.set_onboarding_completed(true);
+                }
+                Task::none()
+            }
             Message::RefreshButtonPressed => {
                 self.apps_view = AppsView::default();
-                #[expect(unused_must_use, reason = "side-effect")]
-                {
-                    self.update(Message::AppsAction(AppsMessage::ADBSatisfied(
-                        self.adb_satisfied,
-                    )));
-                }
-                Task::perform(async { get_devices_list() }, Message::LoadDevices)
+                self.simple_view.reset();
+                Task::batch([
+                    Task::perform(async { initial_load() }, Message::ADBSatisfied),
+                    Task::perform(async { get_devices_list() }, Message::LoadDevices),
+                ])
             }
             Message::RebootButtonPressed => {
                 self.apps_view = AppsView::default();
+                self.simple_view.reset();
                 let serial = match &self.selected_device {
                     Some(d) => d.adb_id.clone(),
                     _ => String::default(),
@@ -225,15 +259,48 @@ impl UadGui {
                     |_| Message::Nothing,
                 )
             }
-            Message::AppsAction(msg) => self
-                .apps_view
-                .update(
-                    &mut self.settings_view,
-                    &mut self.selected_device.clone().unwrap_or_default(),
-                    &mut self.update_state.uad_list,
-                    msg,
-                )
-                .map(Message::AppsAction),
+            Message::AppsAction(msg) => {
+                if matches!(msg, AppsMessage::RetryAdbCheck) {
+                    return self.update(Message::RefreshButtonPressed);
+                }
+                if matches!(msg, AppsMessage::OpenOnboarding) {
+                    self.onboarding.open();
+                    return Task::none();
+                }
+                self.apps_view
+                    .update(
+                        &mut self.settings_view,
+                        &mut self.selected_device.clone().unwrap_or_default(),
+                        &mut self.update_state.uad_list,
+                        msg,
+                    )
+                    .map(Message::AppsAction)
+            }
+            Message::SimpleAction(msg) => {
+                if matches!(msg, SimpleMessage::SwitchToPro) {
+                    self.settings_view.set_app_mode(AppMode::Pro);
+                    self.view = View::List;
+                    return Task::none();
+                }
+                let reload_backups =
+                    matches!(msg, SimpleMessage::BackupFinished { backup_ok: true });
+                let task = self
+                    .simple_view
+                    .update(
+                        &mut self.apps_view,
+                        &self.settings_view,
+                        &self.selected_device.clone().unwrap_or_default(),
+                        msg,
+                    )
+                    .map(Message::SimpleAction);
+                if reload_backups {
+                    #[expect(unused_must_use, reason = "side-effect")]
+                    {
+                        self.update(Message::SettingsAction(SettingsMessage::LoadDeviceSettings));
+                    }
+                }
+                task
+            }
             Message::SettingsAction(msg) => {
                 match msg {
                     SettingsMessage::RestoringDevice(ref output) => {
@@ -311,6 +378,7 @@ impl UadGui {
             }
             Message::DeviceSelected(s_device) => {
                 self.selected_device = Some(s_device.clone());
+                self.simple_view.reset();
                 self.view = View::List;
                 info!("{:-^65}", "-");
                 info!(
@@ -323,7 +391,6 @@ impl UadGui {
                 #[expect(unused_must_use, reason = "side-effects")]
                 {
                     self.update(Message::SettingsAction(SettingsMessage::LoadDeviceSettings));
-                    self.update(Message::AppsAction(AppsMessage::ToggleAllSelected(false)));
                     self.update(Message::AppsAction(AppsMessage::ClearSelectedPackages));
                 }
                 self.update(Message::AppsAction(AppsMessage::LoadPhonePackages((
@@ -404,22 +471,34 @@ impl UadGui {
     }
 
     fn view(&self) -> Element<'_, Message, Theme> {
+        let lang = self.settings_view.lang;
+        let app_mode = self.settings_view.app_mode;
         let navigation_container = nav_menu(
             &self.devices_list,
             self.selected_device.clone(),
             &self.apps_view,
             &self.update_state.self_update,
+            self.view,
+            lang,
+            app_mode,
         );
 
         let selected_device = self.selected_device.clone().unwrap_or_default();
         let main_container = match self.view {
-            View::List => self
-                .apps_view
-                .view(&self.settings_view, &selected_device)
-                .map(Message::AppsAction),
+            View::List => {
+                if app_mode == AppMode::Simple && self.apps_view.is_device_ready(&selected_device) {
+                    self.simple_view
+                        .view(&self.apps_view, &self.settings_view, &selected_device)
+                        .map(Message::SimpleAction)
+                } else {
+                    self.apps_view
+                        .view(&self.settings_view, &selected_device)
+                        .map(Message::AppsAction)
+                }
+            }
             View::About => self
                 .about_view
-                .view(&self.update_state)
+                .view(&self.update_state, lang)
                 .map(Message::AboutAction),
             View::Settings => self
                 .settings_view
@@ -427,10 +506,18 @@ impl UadGui {
                 .map(Message::SettingsAction),
         };
 
-        column![navigation_container, main_container]
+        let root: Element<'_, Message, Theme> = column![navigation_container, main_container]
             .width(Length::Fill)
             .align_x(Alignment::Center)
-            .into()
+            .into();
+
+        if self.onboarding.is_open {
+            self.onboarding
+                .overlay(root.map(|_| OnboardingMessage::Complete), lang)
+                .map(Message::OnboardingAction)
+        } else {
+            root
+        }
     }
 
     fn theme(&self) -> Theme {
@@ -469,8 +556,8 @@ impl UadGui {
             })
             .window(Window {
                 size: iced::Size {
-                    width: 950.0,
-                    height: 700.0,
+                    width: 1120.0,
+                    height: 780.0,
                 },
                 resizable: true,
                 decorations: true,

@@ -43,10 +43,10 @@ pub enum SelfUpdateStatus {
 impl std::fmt::Display for SelfUpdateStatus {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let s = match self {
-            Self::Checking => "Checking updates...",
-            Self::Updating => "Updating...",
-            Self::Failed => "Failed to check update!",
-            Self::Done => "Done",
+            Self::Checking => "Проверка обновлений...",
+            Self::Updating => "Обновление...",
+            Self::Failed => "Не удалось проверить обновления!",
+            Self::Done => "Актуально",
         };
         write!(f, "{s}")
     }
@@ -199,12 +199,19 @@ pub fn get_latest_release() -> Result<Option<Release>, ()> {
 
 #[cfg(feature = "self-update")]
 pub fn get_latest_release() -> Result<Option<Release>, ()> {
+    let Some(repo_slug) = crate::utils::FORK_GITHUB_REPO else {
+        return Ok(None);
+    };
     debug!("Checking for {NAME} update");
 
-    if let Ok(mut res) = ureq::get("https://api.github.com/repos/Universal-Debloater-Alliance/universal-android-debloater-next-generation/releases/latest")
-        .call() {
+    if let Ok(mut res) = ureq::get(format!(
+        "https://api.github.com/repos/{repo_slug}/releases/latest"
+    ))
+    .call()
+    {
         let release: Release = serde_json::from_value(
-            res.body_mut().read_json::<serde_json::Value>()
+            res.body_mut()
+                .read_json::<serde_json::Value>()
                 .map_err(|_| ())?
                 .clone(),
         )
@@ -250,27 +257,27 @@ pub fn extract_binary_from_tar(archive_path: &Path, temp_file: &Path) -> io::Res
 pub const BIN_NAME: &str = {
     #[cfg(all(target_os = "windows", not(target_arch = "aarch64")))]
     {
-        "uad-ng-windows.exe"
+        "android-debloat-studio-windows.exe"
     }
 
     #[cfg(all(target_os = "windows", target_arch = "aarch64"))]
     {
-        "uad-ng-windows-arm64.exe"
+        "android-debloat-studio-windows-arm64.exe"
     }
 
     #[cfg(all(target_os = "macos", any(target_arch = "x86_64", target_arch = "x86")))]
     {
-        "uad-ng-macos-intel"
+        "android-debloat-studio-macos-intel"
     }
 
     #[cfg(all(target_os = "macos", any(target_arch = "arm", target_arch = "aarch64")))]
     {
-        "uad-ng-macos"
+        "android-debloat-studio-macos"
     }
 
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     {
-        "uad-ng-linux"
+        "android-debloat-studio-linux"
     }
 };
 
